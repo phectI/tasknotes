@@ -1,3 +1,4 @@
+import { getConfiguredVaultTimeZone, vaultDate } from "./vaultTime";
 import { taskInfoTitle } from "../i18n/taskInfoTitle";
 import { uiDuration } from "../i18n/formatters";
 import { uiData } from "../i18n/dataText";
@@ -8,7 +9,6 @@ import {
 	Vault,
 	App,
 	parseYaml,
-	stringifyYaml,
 	getFrontMatterInfo,
 } from "obsidian";
 import { format } from "date-fns";
@@ -33,7 +33,7 @@ import { combineDateAndTime, parseDateToLocal } from "./dateUtils";
 import { normalizeFrontmatterTag } from "./taskIdentificationFrontmatter";
 import { normalizeThemeColor } from "./themeColors";
 import { createTaskNotesLogger } from "./tasknotesLogger";
-import { modifyVaultFile } from "../core/VaultMutationService";
+import { processVaultFrontMatter } from "../core/VaultMutationService";
 
 const tasknotesLogger = createTaskNotesLogger({ tag: "Utils/Helpers" });
 
@@ -239,7 +239,7 @@ export function calculateDefaultDate(
 		return "";
 	}
 
-	const today = new Date();
+	const today = vaultDate();
 	let targetDate: Date;
 
 	switch (defaultOption) {
@@ -247,12 +247,12 @@ export function calculateDefaultDate(
 			targetDate = today;
 			break;
 		case "tomorrow":
-			targetDate = new Date(today);
+			targetDate = vaultDate(today);
 			// Use local date methods for consistent date arithmetic
 			targetDate.setDate(today.getDate() + 1);
 			break;
 		case "next-week":
-			targetDate = new Date(today);
+			targetDate = vaultDate(today);
 			// Use local date methods for consistent date arithmetic
 			targetDate.setDate(today.getDate() + 7);
 			break;
@@ -315,7 +315,7 @@ export function extractTaskInfo(
 			const taskInfo: TaskInfo = {
 				title: taskInfoTitle(mappedTask.title),
 				status: mappedTask.status || defaultStatus || "open",
-				priority: mappedTask.priority || "normal",
+				priority: mappedTask.priority || "",
 				due: mappedTask.due,
 				scheduled: mappedTask.scheduled,
 				path,
@@ -343,7 +343,7 @@ export function extractTaskInfo(
 			return {
 				title: taskInfoTitle(mappedTask.title),
 				status: mappedTask.status || defaultStatus || "open",
-				priority: mappedTask.priority || "normal",
+				priority: mappedTask.priority || "",
 				due: mappedTask.due,
 				scheduled: mappedTask.scheduled,
 				path,
@@ -369,7 +369,7 @@ export function extractTaskInfo(
 	return {
 		title: filename,
 		status: defaultStatus || "open",
-		priority: "normal",
+		priority: "",
 		path,
 		archived: false,
 		reminders: [],
@@ -569,7 +569,8 @@ export function extractNoteInfo(
 
 	// If no creation date in frontmatter, use file creation time
 	if (!createdDate && file) {
-		createdDate = format(new Date(file.stat.ctime), "yyyy-MM-dd'T'HH:mm:ss");
+		const created = new Date(file.stat.ctime);
+		createdDate = getConfiguredVaultTimeZone() ? created.toISOString() : format(created, "yyyy-MM-dd'T'HH:mm:ss");
 	}
 
 	// Normalize date format for consistent comparison
@@ -621,6 +622,14 @@ function getNextDateString(date: string): string {
 	return format(nextDate, "yyyy-MM-dd");
 }
 
+/** A timeblock lives on one daily note and may end at the following midnight. */
+export function isValidTimeblockRange(startTime: string, endTime: string): boolean {
+	const start = parseTimeBlockMinutes(startTime);
+	const end = parseTimeBlockMinutes(endTime, true);
+	if (start === null || end === null) return false;
+	return end > start || (endTime === "00:00" && start > 0);
+}
+
 export function validateTimeBlock(timeblock: unknown): timeblock is TimeBlock {
 	if (!timeblock || typeof timeblock !== "object") {
 		return false;
@@ -644,18 +653,7 @@ export function validateTimeBlock(timeblock: unknown): timeblock is TimeBlock {
 		return false;
 	}
 
-	const startMinutes = parseTimeBlockMinutes(block.startTime);
-	const parsedEndMinutes = parseTimeBlockMinutes(block.endTime, true);
-	if (startMinutes === null || parsedEndMinutes === null) {
-		return false;
-	}
-
-	const endMinutes =
-		block.endTime === "00:00" && startMinutes > 0 ? MINUTES_PER_DAY : parsedEndMinutes;
-
-	if (endMinutes <= startMinutes) {
-		return false;
-	}
+	if (!isValidTimeblockRange(block.startTime, block.endTime)) return false;
 
 	// Optional fields validation
 	if (block.attachments && !Array.isArray(block.attachments)) {
@@ -734,13 +732,7 @@ export function timeblockToCalendarEvent(
 	// Create datetime strings that FullCalendar interprets consistently
 	// Using date-only format ensures the timeblock appears on the correct day
 	const startDateTime = `${date}T${timeblock.startTime}:00`;
-	const startMinutes = parseTimeBlockMinutes(timeblock.startTime);
-	const endsAtNextMidnight =
-		timeblock.endTime === "24:00" ||
-		(timeblock.endTime === "00:00" && startMinutes !== null && startMinutes > 0);
-	const endDateTime = endsAtNextMidnight
-		? `${getNextDateString(date)}T00:00:00`
-		: `${date}T${timeblock.endTime}:00`;
+	const endDateTime = getTimeblockEndDateTime(timeblock, date);
 	const eventColor = normalizeThemeColor(timeblock.color || defaultColor, "#6366f1");
 
 	return {
@@ -762,6 +754,17 @@ export function timeblockToCalendarEvent(
 			attachments: timeblock.attachments || [],
 		},
 	};
+}
+
+/** Resolves end-of-day times to the following local midnight. */
+export function getTimeblockEndDateTime(timeblock: TimeBlock, date: string): string {
+	const startMinutes = parseTimeBlockMinutes(timeblock.startTime);
+	const endsAtNextMidnight =
+		timeblock.endTime === "24:00" ||
+		(timeblock.endTime === "00:00" && startMinutes !== null && startMinutes > 0);
+	return endsAtNextMidnight
+		? `${getNextDateString(date)}T00:00:00`
+		: `${date}T${timeblock.endTime}:00`;
 }
 
 /**
@@ -791,13 +794,16 @@ export function createCopiedTimeblock(
 /**
  * Updates a timeblock in a daily note's frontmatter
  */
+export type TimeblockWriteObserver = (file: TFile, before: Record<string, unknown>, after: Record<string, unknown>) => void;
+
 export async function updateTimeblockInDailyNote(
 	app: App,
 	timeblockId: string,
 	oldDate: string,
 	newDate: string,
 	newStartTime: string,
-	newEndTime: string
+	newEndTime: string,
+	onWrite?: TimeblockWriteObserver
 ): Promise<void> {
 	const { getDailyNote, getAllDailyNotes, appHasDailyNotesPluginLoaded } = await import(
 		"obsidian-daily-notes-interface"
@@ -830,12 +836,12 @@ export async function updateTimeblockInDailyNote(
 
 	// If moving to same date, just update times
 	if (oldDate === newDate) {
-		await updateTimeblockTimes(app, oldDailyNote, timeblockId, newStartTime, newEndTime);
+		await updateTimeblockTimes(app, oldDailyNote, timeblockId, newStartTime, newEndTime, onWrite);
 		return;
 	}
 
 	// Remove from old date
-	await removeTimeblockFromDailyNote(app, oldDailyNote, timeblockId);
+	await removeTimeblockFromDailyNote(app, oldDailyNote, timeblockId, onWrite);
 
 	// Add to new date with updated times
 	const updatedTimeblock: TimeBlock = {
@@ -844,7 +850,7 @@ export async function updateTimeblockInDailyNote(
 		endTime: newEndTime,
 	};
 
-	await addTimeblockToDailyNote(app, newDate, updatedTimeblock);
+	await addTimeblockToDailyNote(app, newDate, updatedTimeblock, onWrite);
 }
 
 /**
@@ -855,10 +861,11 @@ export async function copyTimeblockToDailyNote(
 	date: string,
 	timeblock: TimeBlock,
 	newStartTime: string,
-	newEndTime: string
+	newEndTime: string,
+	onWrite?: TimeblockWriteObserver
 ): Promise<TimeBlock> {
 	const copiedTimeblock = createCopiedTimeblock(timeblock, newStartTime, newEndTime);
-	await addTimeblockToDailyNote(app, date, copiedTimeblock);
+	await addTimeblockToDailyNote(app, date, copiedTimeblock, onWrite);
 	return copiedTimeblock;
 }
 
@@ -870,7 +877,8 @@ async function updateTimeblockTimes(
 	dailyNote: TFile,
 	timeblockId: string,
 	newStartTime: string,
-	newEndTime: string
+	newEndTime: string,
+	onWrite?: TimeblockWriteObserver
 ): Promise<void> {
 	const content = await app.vault.read(dailyNote);
 	const frontmatter =
@@ -890,7 +898,7 @@ async function updateTimeblockTimes(
 	frontmatter.timeblocks[timeblockIndex].endTime = newEndTime;
 
 	// Save back to file
-	await updateDailyNoteFrontmatter(app, dailyNote, frontmatter, content);
+	await updateDailyNoteFrontmatter(app, dailyNote, frontmatter, content, onWrite);
 }
 
 /**
@@ -899,7 +907,8 @@ async function updateTimeblockTimes(
 async function removeTimeblockFromDailyNote(
 	app: App,
 	dailyNote: TFile,
-	timeblockId: string
+	timeblockId: string,
+	onWrite?: TimeblockWriteObserver
 ): Promise<void> {
 	const content = await app.vault.read(dailyNote);
 	const frontmatter =
@@ -913,7 +922,7 @@ async function removeTimeblockFromDailyNote(
 	frontmatter.timeblocks = frontmatter.timeblocks.filter((tb) => tb.id !== timeblockId);
 
 	// Save back to file
-	await updateDailyNoteFrontmatter(app, dailyNote, frontmatter, content);
+	await updateDailyNoteFrontmatter(app, dailyNote, frontmatter, content, onWrite);
 }
 
 /**
@@ -922,7 +931,8 @@ async function removeTimeblockFromDailyNote(
 async function addTimeblockToDailyNote(
 	app: App,
 	date: string,
-	timeblock: TimeBlock
+	timeblock: TimeBlock,
+	onWrite?: TimeblockWriteObserver
 ): Promise<void> {
 	const { createDailyNote, getDailyNote, getAllDailyNotes } = await import(
 		"obsidian-daily-notes-interface"
@@ -961,7 +971,7 @@ async function addTimeblockToDailyNote(
 	frontmatter.timeblocks.push(timeblock);
 
 	// Save back to file
-	await updateDailyNoteFrontmatter(app, dailyNote, frontmatter, content);
+	await updateDailyNoteFrontmatter(app, dailyNote, frontmatter, content, onWrite);
 }
 
 /**
@@ -971,24 +981,19 @@ async function updateDailyNoteFrontmatter(
 	app: App,
 	dailyNote: TFile,
 	frontmatter: DailyNoteFrontmatterWithTimeblocks,
-	originalContent: string
+	originalContent: string,
+	onWrite?: TimeblockWriteObserver
 ): Promise<void> {
-	// Get body content (everything after frontmatter), using Obsidian's own fence
-	// detection so a `---` inside a frontmatter value can't be mistaken for the
-	// closing fence.
-	const info = getFrontMatterInfo(originalContent);
-	const body = info.exists ? originalContent.slice(info.contentStart) : originalContent;
-
-	// Convert frontmatter back to YAML
-	const frontmatterText = stringifyYaml(frontmatter);
-
-	// Reconstruct file content
-	const newContent = `---\n${frontmatterText}---\n${body}`;
-
-	// Write back to file
-	await modifyVaultFile(app, dailyNote, newContent);
-
-	// Native metadata cache will automatically update
+	const original = (extractFrontmatter(originalContent) as DailyNoteFrontmatterWithTimeblocks | null) || {};
+	let before: Record<string, unknown> = {};
+	let after: Record<string, unknown> = {};
+	await processVaultFrontMatter(app, dailyNote, current => {
+		if (JSON.stringify(current.timeblocks) !== JSON.stringify(original.timeblocks)) throw new Error("Timeblocks changed during update");
+		before = structuredClone(current);
+		current.timeblocks = frontmatter.timeblocks;
+		after = structuredClone(current);
+	});
+	onWrite?.(dailyNote, before, after);
 }
 
 /**

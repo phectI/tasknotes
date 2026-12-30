@@ -1,6 +1,7 @@
 import { uiText } from "../i18n/runtime";
 import { msg } from "@lingui/core/macro";
 import { createElementInDocument } from "../utils/documentDom";
+import { resolveShortcutKey } from "../ui/kit/keyHint";
 
 export type BasesSelectionVisualState = {
 	isSelected(path: string): boolean;
@@ -40,7 +41,7 @@ type SelectionKeyboardOptions = {
 	event: Pick<
 		KeyboardEvent,
 		"key" | "ctrlKey" | "metaKey" | "shiftKey" | "preventDefault" | "target"
-	>;
+	> & Partial<Pick<KeyboardEvent, "code" | "altKey">>;
 	selectionService: BasesSelectionKeyboardState | null | undefined;
 	getVisibleTaskPaths: () => string[];
 	updateSelectionModeUi: (active: boolean) => void;
@@ -147,6 +148,7 @@ export function updateBasesSelectionIndicator({
 		onClearSelection();
 	};
 	indicator.textContent = uiText(msg({ message: "{count, number} selected", context: "bases/basesSelectionUi: updateBasesSelectionIndicator display" }), { count: count });
+	indicator.createSpan({ text: ` · ${uiText(msg({ message: "Clear selection", context: "interaction shortcut" }))}` });
 	indicator.setAttribute("aria-label", uiText(msg({ message: "{count, number} selected. Activate to clear selection.", context: "bases/basesSelectionUi: updateBasesSelectionIndicator display" }), { count: count }));
 	setDisplayUtility(indicator, "tn-static-display-block-2a1b75c9");
 	return indicator;
@@ -161,12 +163,10 @@ export function handleBasesSelectionClick({
 }: SelectionClickOptions): boolean {
 	if (!selectionService) return false;
 
-	if (
-		!selectionService.isSelectionModeActive() &&
-		!event.shiftKey &&
-		!event.ctrlKey &&
-		!event.metaKey
-	) {
+	// Outside a selection, Ctrl/Cmd+click keeps Obsidian's meaning (open in a
+	// new tab); Shift+click starts a selection. Inside one, Ctrl/Cmd+click and
+	// a plain click toggle cards.
+	if (!selectionService.isSelectionModeActive() && !event.shiftKey) {
 		return false;
 	}
 
@@ -202,7 +202,12 @@ export function handleBasesSelectionKeyDown({
 		return true;
 	}
 
-	if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "a") {
+	if (
+		(event.ctrlKey || event.metaKey) &&
+		!event.altKey &&
+		!event.shiftKey &&
+		resolveShortcutKey(event) === "a"
+	) {
 		event.preventDefault();
 		selectionService.selectAll(getVisibleTaskPaths());
 		updateSelectionVisuals();
@@ -240,7 +245,7 @@ function createSelectionIndicator(rootElement: HTMLElement): HTMLElement {
 	indicator.className = "tn-selection-indicator";
 	indicator.setAttribute("role", "button");
 	indicator.tabIndex = 0;
-	rootElement.appendChild(indicator);
+	rootElement.prepend(indicator);
 	return indicator;
 }
 

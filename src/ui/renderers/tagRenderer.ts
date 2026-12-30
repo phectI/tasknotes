@@ -4,7 +4,9 @@ import { stringifyUnknown } from "../../utils/stringUtils";
 import { renderTextWithLinks, type LinkServices } from "./linkRenderer";
 
 export interface TagServices {
+	showHashPrefix?: boolean;
 	onTagClick?: (tag: string, event: MouseEvent | KeyboardEvent) => void | Promise<void>;
+	onContextClick?: (context: string, event: MouseEvent | KeyboardEvent) => void | Promise<void>;
 	linkServices?: LinkServices;
 }
 
@@ -17,7 +19,7 @@ export function renderTag(container: HTMLElement, tag: string, services?: TagSer
 
 	const el = container.createEl("a", {
 		cls: "tag",
-		text: normalized,
+		text: services?.showHashPrefix === false ? normalized.slice(1) : normalized,
 		attr: {
 			href: normalized,
 			role: "button",
@@ -130,18 +132,25 @@ function renderContextItem(
 		},
 	});
 
-	if (services?.onTagClick) {
+	const rawContext = value.trim();
+	const clickHandler = services?.onContextClick
+		? (e: MouseEvent | KeyboardEvent) => services.onContextClick?.(rawContext, e)
+		: services?.onTagClick
+			? (e: MouseEvent | KeyboardEvent) => services.onTagClick?.(normalized, e)
+			: undefined;
+
+	if (clickHandler) {
 		el.addEventListener("click", (e) => {
 			e.preventDefault();
 			e.stopPropagation();
-			void services.onTagClick?.(normalized, e);
+			void clickHandler(e);
 		});
 
 		el.addEventListener("keydown", (e) => {
 			if (e.key === "Enter" || e.key === " ") {
 				e.preventDefault();
 				e.stopPropagation();
-				void services.onTagClick?.(normalized, e);
+				void clickHandler(e);
 			}
 		});
 	}

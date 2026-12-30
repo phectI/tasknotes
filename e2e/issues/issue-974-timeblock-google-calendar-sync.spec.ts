@@ -5,6 +5,7 @@
  * shared TaskCalendarSyncService queues) with the Google API stubbed in-page.
  */
 import { test, expect } from '@playwright/test';
+import { TZDate } from '@date-fns/tz';
 import { launchObsidian, closeObsidian, type ObsidianApp } from '../obsidian';
 
 let app: ObsidianApp;
@@ -31,6 +32,7 @@ test('creates, updates and deletes a Google event as a timeblock is added, edite
         deleteEvent: google.deleteEvent,
         getConnectionGeneration: google.getConnectionGeneration,
         isConnectionGenerationCurrent: google.isConnectionGenerationCurrent,
+        getConnection: plugin.oauthService.getConnection,
         settings: { ...plugin.settings.googleCalendarExport },
       },
     };
@@ -38,6 +40,7 @@ test('creates, updates and deletes a Google event as a timeblock is added, edite
     // No real OAuth session in the test vault; report a stable connection.
     google.getConnectionGeneration = () => 1;
     google.isConnectionGenerationCurrent = async () => true;
+    plugin.oauthService.getConnection = async () => ({ connectionId: 'e2e-timeblock-974' });
     google.getAvailableCalendars = () => [{ id: 'team-e2e@group.calendar.google.com', summary: 'E2E' }];
     google.createEvent = async (calendarId: string, event: any) => {
       calls.push({ op: 'create', calendarId, summary: event.summary, start: event.start.dateTime });
@@ -59,6 +62,13 @@ test('creates, updates and deletes a Google event as a timeblock is added, edite
     });
   });
 
+  const configuredZone = await page.evaluate(() => {
+    const plugin = (window as any).app.plugins.plugins.tasknotes;
+    return plugin.vaultTimeZoneService.collectionTimeZone || plugin.settings.vaultTimeZone || null;
+  });
+  const expectedStart = configuredZone
+    ? new TZDate(2031, 2, 4, 9, 0, 0, configuredZone).toISOString().replace('.000', '')
+    : '2031-03-04T09:00:00';
   const calls = () => page.evaluate(() => (window as any).__tb974.calls);
   const write = (title: string | null) => page.evaluate(async ({ note, title }) => {
     const w = window as any;
@@ -73,7 +83,7 @@ test('creates, updates and deletes a Google event as a timeblock is added, edite
   try {
     await write('Deep work');
     await expect.poll(calls, { timeout: 10000 }).toEqual([
-      { op: 'create', calendarId: 'team-e2e@group.calendar.google.com', summary: 'TB: Deep work (09:00)', start: '2031-03-04T09:00:00' },
+      { op: 'create', calendarId: 'team-e2e@group.calendar.google.com', summary: 'TB: Deep work (09:00)', start: expectedStart },
     ]);
 
     await write('Planning');
@@ -129,6 +139,7 @@ test('creates, updates and deletes a Google event as a timeblock is added, edite
         google.deleteEvent = saved.deleteEvent;
         google.getConnectionGeneration = saved.getConnectionGeneration;
         google.isConnectionGenerationCurrent = saved.isConnectionGenerationCurrent;
+        plugin.oauthService.getConnection = saved.getConnection;
         plugin.settings.googleCalendarExport = saved.settings;
       }
       const file = w.app.vault.getAbstractFileByPath(note);

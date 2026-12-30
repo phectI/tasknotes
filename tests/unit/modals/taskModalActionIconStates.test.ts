@@ -27,7 +27,7 @@ function createActionBar(): HTMLElement {
 	]) {
 		const icon = actionBar.createDiv({ cls: "action-icon" });
 		icon.dataset.type = dataType;
-		icon.createSpan({ cls: "icon" });
+		icon.createSpan({ cls: "tn-task-modal__action-glyph" });
 		icon.createSpan({ cls: "action-icon__label" });
 	}
 	return actionBar;
@@ -96,9 +96,9 @@ describe("taskModalActionIconStates", () => {
 		mockSetIcon.mockClear();
 	});
 
-	it("shows the status as a circle, check circle, or configured icon like task cards (#2401)", () => {
+	it("shares workflow glyphs with task cards and preserves configured icons (#2401)", () => {
 		const actionBar = createActionBar();
-		const statusIconElement = actionBar.querySelector('[data-type="status"] .icon');
+		const statusIconElement = actionBar.querySelector('[data-type="status"] .tn-task-modal__action-glyph');
 		const base = createState();
 		const withIcon = base.statusConfigs.map((config) =>
 			config.value === "open" ? { ...config, icon: "clock" } : config
@@ -106,18 +106,16 @@ describe("taskModalActionIconStates", () => {
 
 		updateTaskModalActionIconStates(actionBar, { translate }, base);
 		updateTaskModalActionIconStates(actionBar, { translate }, base);
+		expect(statusIconElement?.getAttribute("data-tn-glyph")).toBe("open");
 		updateTaskModalActionIconStates(actionBar, { translate }, createState({ status: "done" }));
+		expect(statusIconElement?.getAttribute("data-tn-glyph")).toBe("complete");
 		updateTaskModalActionIconStates(
 			actionBar,
 			{ translate },
 			createState({ statusConfigs: withIcon })
 		);
 
-		expect(mockSetIcon.mock.calls).toEqual([
-			[statusIconElement, "circle"],
-			[statusIconElement, "circle-check"],
-			[statusIconElement, "clock"],
-		]);
+		expect(mockSetIcon.mock.calls).toEqual([[statusIconElement, "clock"]]);
 	});
 
 	it("labels chips with the current value, not only when hovered (#2048)", () => {
@@ -139,8 +137,8 @@ describe("taskModalActionIconStates", () => {
 				reminderCount: 2,
 			})
 		);
-		expect(label("due-date")).toBe("Due: Today 14:30");
-		expect(label("scheduled-date")).toBe("Scheduled: May 19, 2020");
+		expect(label("due-date")).toBe("Today 14:30");
+		expect(label("scheduled-date")).toBe("May 19, 2020");
 		expect(label("status")).toBe("Done");
 		expect(label("reminders")).toBe("2 reminders set");
 	});
@@ -173,6 +171,29 @@ describe("taskModalActionIconStates", () => {
 		);
 	});
 
+	it("shows ISO dates on chips and tooltips when the ISO preference is set (#2354)", () => {
+		const actionBar = createActionBar();
+		const label = (type: string) =>
+			actionBar.querySelector(`[data-type="${type}"] .action-icon__label`)?.textContent;
+
+		updateTaskModalActionIconStates(
+			actionBar,
+			{ translate },
+			createState({
+				dueDate: getTodayString(),
+				scheduledDate: "2026-05-19T09:30",
+				dateDisplayFormat: "iso",
+			})
+		);
+
+		expect(label("due-date")).toContain(getTodayString());
+		expect(label("scheduled-date")).toContain("2026-05-19 09:30");
+		const scheduledIcon = actionBar.querySelector('[data-type="scheduled-date"]');
+		const tooltip = mockSetTooltip.mock.calls.find(([element]) => element === scheduledIcon)?.[1];
+		expect(tooltip).toContain("2026-05-19");
+		expect(tooltip).not.toContain("May");
+	});
+
 	it("marks non-default status and priority active and applies configured colors", () => {
 		const actionBar = createActionBar();
 
@@ -187,8 +208,8 @@ describe("taskModalActionIconStates", () => {
 
 		expect(statusIcon?.classList.contains("has-value")).toBe(true);
 		expect(priorityIcon?.classList.contains("has-value")).toBe(true);
-		expect(statusIcon?.querySelector<HTMLElement>(".icon")?.style.color).toBe("rgb(0, 170, 0)");
-		expect(priorityIcon?.querySelector<HTMLElement>(".icon")?.style.color).toBe(
+		expect(statusIcon?.querySelector<HTMLElement>(".tn-task-modal__action-glyph")?.style.color).toBe("rgb(0, 170, 0)");
+		expect(priorityIcon?.querySelector<HTMLElement>(".tn-task-modal__action-glyph")?.style.color).toBe(
 			"rgb(255, 0, 0)"
 		);
 		expect(mockSetTooltip).toHaveBeenCalledWith(
@@ -209,27 +230,27 @@ describe("taskModalActionIconStates", () => {
 		const priorityIcon = actionBar.querySelector<HTMLElement>('[data-type="priority"]')!;
 		statusIcon.classList.add("has-value");
 		priorityIcon.classList.add("has-value");
-		statusIcon.querySelector<HTMLElement>(".icon")!.style.color = "#00aa00";
-		priorityIcon.querySelector<HTMLElement>(".icon")!.style.color = "#ff0000";
+		statusIcon.querySelector<HTMLElement>(".tn-task-modal__action-glyph")!.style.color = "#00aa00";
+		priorityIcon.querySelector<HTMLElement>(".tn-task-modal__action-glyph")!.style.color = "#ff0000";
 
 		updateTaskModalActionIconStates(actionBar, { translate }, createState());
 
 		expect(statusIcon.classList.contains("has-value")).toBe(false);
 		expect(priorityIcon.classList.contains("has-value")).toBe(false);
-		expect(statusIcon.querySelector<HTMLElement>(".icon")?.style.color).toBe(
+		expect(statusIcon.querySelector<HTMLElement>(".tn-task-modal__action-glyph")?.style.color).toBe(
 			"rgb(153, 153, 153)"
 		);
-		expect(priorityIcon.querySelector<HTMLElement>(".icon")?.style.color).toBe(
+		expect(priorityIcon.querySelector<HTMLElement>(".tn-task-modal__action-glyph")?.style.color).toBe(
 			"rgb(153, 153, 153)"
 		);
 		expect(mockSetTooltip).toHaveBeenCalledWith(
 			statusIcon,
-			mockEnglishText(msg({ message: "Set status", context: "modals.task.actions.status" })),
+			mockEnglishText(mockConceptDescriptor("modals.task.tooltips.statusValue"), { value: "Open" }),
 			{ placement: "top" }
 		);
 		expect(mockSetTooltip).toHaveBeenCalledWith(
 			priorityIcon,
-			mockEnglishText(msg({ message: "Set priority", context: "modals.task.actions.priority" })),
+			mockEnglishText(mockConceptDescriptor("modals.task.tooltips.priorityValue"), { value: "Normal" }),
 			{ placement: "top" }
 		);
 	});
@@ -238,8 +259,8 @@ describe("taskModalActionIconStates", () => {
 		const actionBar = createActionBar();
 		const statusIcon = actionBar.querySelector<HTMLElement>('[data-type="status"]')!;
 		const priorityIcon = actionBar.querySelector<HTMLElement>('[data-type="priority"]')!;
-		statusIcon.querySelector<HTMLElement>(".icon")!.style.color = "#00aa00";
-		priorityIcon.querySelector<HTMLElement>(".icon")!.style.color = "#ff0000";
+		statusIcon.querySelector<HTMLElement>(".tn-task-modal__action-glyph")!.style.color = "#00aa00";
+		priorityIcon.querySelector<HTMLElement>(".tn-task-modal__action-glyph")!.style.color = "#ff0000";
 
 		updateTaskModalActionIconStates(
 			actionBar,
@@ -250,8 +271,8 @@ describe("taskModalActionIconStates", () => {
 			})
 		);
 
-		expect(statusIcon.querySelector<HTMLElement>(".icon")?.style.color).toBe("");
-		expect(priorityIcon.querySelector<HTMLElement>(".icon")?.style.color).toBe("");
+		expect(statusIcon.querySelector<HTMLElement>(".tn-task-modal__action-glyph")?.style.color).toBe("");
+		expect(priorityIcon.querySelector<HTMLElement>(".tn-task-modal__action-glyph")?.style.color).toBe("");
 	});
 
 	it("updates recurrence and reminder active states", () => {

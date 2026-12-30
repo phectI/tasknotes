@@ -2,6 +2,10 @@ import type { TFile } from "obsidian";
 import { EVENT_TASK_UPDATED } from "../../types";
 import type { IWebhookNotifier, StatusConfig, TaskInfo } from "../../types";
 import { createTaskNotesLogger } from "../../utils/tasknotesLogger";
+import {
+	attachEventMutationContext,
+	resolveMutationContextForPaths,
+} from "../../api/mutationContext";
 
 const tasknotesLogger = createTaskNotesLogger({
 	tag: "Services/TaskService/TaskPropertyChangeSideEffects",
@@ -12,6 +16,7 @@ export interface TaskPropertyChangeSideEffectsContext {
 		waitForFreshTaskData?: (file: TFile) => Promise<void>;
 		updateTaskInfoInCache: (path: string, task: TaskInfo) => void;
 		getBlockedTaskPaths: (path: string) => string[];
+		getDependentTaskPaths?: (path: string) => string[];
 		getTaskInfo: (path: string) => Promise<TaskInfo | null | undefined>;
 	};
 	emitter: {
@@ -41,6 +46,8 @@ export interface TaskPropertyChangeSideEffectsInput {
 	property: keyof TaskInfo;
 	oldValue: unknown;
 	newValue: unknown;
+	/** Receipt restoration publishes cache state inside its file mutation lock. */
+	cacheAlreadyUpdated?: boolean;
 }
 
 interface CompletionTransition {
@@ -108,19 +115,29 @@ async function emitTaskUpdateEvents(
 			return;
 		}
 
-		const dependentTaskPaths = context.cacheManager.getBlockedTaskPaths(
-			input.originalTask.path
-		);
+		const originatingMutationContext = resolveMutationContextForPaths(context.emitter, [
+			input.originalTask.path,
+			input.updatedTask.path,
+		]);
+		const dependentTaskPaths =
+			context.cacheManager.getDependentTaskPaths?.(input.originalTask.path) ??
+			context.cacheManager.getBlockedTaskPaths(input.originalTask.path);
 
 		for (const dependentPath of dependentTaskPaths) {
 			try {
 				const dependentTask = await context.cacheManager.getTaskInfo(dependentPath);
 				if (dependentTask) {
-					context.emitter.trigger(EVENT_TASK_UPDATED, {
-						path: dependentPath,
-						originalTask: dependentTask,
-						updatedTask: dependentTask,
-					});
+					context.emitter.trigger(
+						EVENT_TASK_UPDATED,
+						attachEventMutationContext(
+							{
+								path: dependentPath,
+								originalTask: dependentTask,
+								updatedTask: dependentTask,
+							},
+							originatingMutationContext
+						)
+					);
 				}
 			} catch (dependentError) {
 				tasknotesLogger.error(
@@ -247,7 +264,9 @@ export async function runTaskPropertyChangeSideEffects(
 	context: TaskPropertyChangeSideEffectsContext,
 	input: TaskPropertyChangeSideEffectsInput
 ): Promise<void> {
-	await refreshCache(context, input);
+	// Undo has already published under the file lock. Repeating that publication
+	// after a metadata wait can replace a newer property change with its snapshot.
+	if (!input.cacheAlreadyUpdated) await refreshCache(context, input);
 	await emitTaskUpdateEvents(context, input);
 	await triggerWebhookSideEffect(context, input);
 	triggerCalendarSideEffect(context, input);

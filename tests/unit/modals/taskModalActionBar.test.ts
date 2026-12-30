@@ -36,7 +36,7 @@ describe("taskModalActionBar", () => {
 		expect(icon.getAttribute("role")).toBe("button");
 		expect(icon.getAttribute("tabindex")).toBe("0");
 		expect(mockSetTooltip).toHaveBeenCalledWith(icon, "Priority", { placement: "top" });
-		expect(mockSetIcon).toHaveBeenCalledWith(icon.querySelector(".icon"), "star");
+		expect(mockSetIcon).toHaveBeenCalledWith(icon.querySelector(".tn-task-modal__action-glyph"), "star");
 
 		const event = new MouseEvent("click", { bubbles: true, cancelable: true });
 		const preventDefault = jest.spyOn(event, "preventDefault");
@@ -84,4 +84,26 @@ describe("taskModalActionBar", () => {
 		expect(icons.map((icon) => icon.dataset.type)).toEqual(["status", "due-date"]);
 		expect(Array.from(container.querySelectorAll(".action-icon"))).toEqual(icons);
 	});
+
+	it.each(["ctrlKey", "metaKey", "altKey", "shiftKey"])(
+		"leaves %s Enter and Space to the modal",
+		(modifier) => {
+			const container = document.createElement("div");
+			const onClick = jest.fn();
+			const bubbled = jest.fn();
+			container.addEventListener("keydown", bubbled);
+			const icon = createTaskModalActionIcon(container, {
+				iconName: "circle",
+				tooltip: "Status",
+				onClick,
+			});
+			for (const key of ["Enter", " "]) {
+				icon.dispatchEvent(
+					new KeyboardEvent("keydown", { key, [modifier]: true, bubbles: true })
+				);
+			}
+			expect(onClick).not.toHaveBeenCalled();
+			expect(bubbled).toHaveBeenCalledTimes(2);
+		}
+	);
 });

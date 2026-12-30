@@ -1,3 +1,4 @@
+import { vaultDate } from "./vaultTime";
 import { formatStableDate } from "../i18n/formatters";
 import { format } from "date-fns";
 import type { Vault } from "obsidian";
@@ -5,6 +6,7 @@ import { TaskNotesSettings } from "../types/settings";
 import { getProjectDisplayName } from "./linkUtils";
 import { createTaskNotesLogger } from "./tasknotesLogger";
 import { parseDateToLocal } from "./dateUtils";
+import { generateUuidV4 } from "./uuid";
 
 const tasknotesLogger = createTaskNotesLogger({ tag: "Utils/FilenameGenerator" });
 export const MAX_TASK_FILENAME_LENGTH = 241;
@@ -93,7 +95,7 @@ export function generateICSNoteFilename(
 		throw new Error("Title cannot be empty");
 	}
 
-	const now = context.date || new Date();
+	const now = context.date || vaultDate();
 
 	// Validate date
 	if (!(now instanceof Date) || isNaN(now.getTime())) {
@@ -179,7 +181,7 @@ export function generateTaskFilename(
 		throw new Error("Title cannot be empty");
 	}
 
-	const now = context.date || new Date();
+	const now = context.date || vaultDate();
 
 	// Validate date
 	if (!(now instanceof Date) || isNaN(now.getTime())) {
@@ -202,7 +204,7 @@ export function generateTaskFilename(
 				return generateTimestampFilename(now);
 
 			case "uuid":
-				return generateUUIDFilename();
+				return generateUuidV4();
 
 			case "custom":
 				return generateCustomFilename(context, settings.customFilenameTemplate, now);
@@ -280,7 +282,7 @@ function generateZettelId(date: Date): string {
 	const datePart = format(date, "yyMMdd");
 
 	// Calculate seconds since midnight
-	const midnight = new Date(date);
+	const midnight = vaultDate(date);
 	midnight.setHours(0, 0, 0, 0);
 	const secondsSinceMidnight = Math.floor((date.getTime() - midnight.getTime()) / 1000);
 
@@ -295,31 +297,6 @@ function generateZettelId(date: Date): string {
  */
 function generateTimestampFilename(date: Date): string {
 	return format(date, "yyyy-MM-dd-HHmmss");
-}
-
-function generateUUIDFilename(): string {
-	const cryptoProvider = typeof window !== "undefined" ? window.crypto : undefined;
-
-	if (typeof cryptoProvider?.randomUUID === "function") {
-		return cryptoProvider.randomUUID();
-	}
-
-	const bytes = new Uint8Array(16);
-	if (typeof cryptoProvider?.getRandomValues === "function") {
-		cryptoProvider.getRandomValues(bytes);
-	} else {
-		for (let i = 0; i < bytes.length; i++) {
-			bytes[i] = Math.floor(Math.random() * 256);
-		}
-	}
-
-	bytes[6] = (bytes[6] & 0x0f) | 0x40;
-	bytes[8] = (bytes[8] & 0x3f) | 0x80;
-
-	const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0"));
-	return `${hex.slice(0, 4).join("")}-${hex.slice(4, 6).join("")}-${hex
-		.slice(6, 8)
-		.join("")}-${hex.slice(8, 10).join("")}-${hex.slice(10, 16).join("")}`;
 }
 
 function getProjectFilenameValues(projects: string[] | undefined): string[] {
@@ -451,7 +428,7 @@ function generateCustomFilename(
 				.replace(/\s+/g, ""),
 			// Date-based identifiers
 			zettel: generateZettelId(date),
-			uuid: generateUUIDFilename(),
+			uuid: generateUuidV4(),
 			nano: Date.now().toString() + Math.random().toString(36).substring(2, 7),
 
 			// Merge any additional variables
@@ -731,7 +708,7 @@ export function generateOccurrenceFilename(
 		return generateCustomFilename(
 			context,
 			template,
-			context.date || new Date(),
+			context.date || vaultDate(),
 			occurrenceVariables
 		);
 	} catch (error) {

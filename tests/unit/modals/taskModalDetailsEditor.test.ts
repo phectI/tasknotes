@@ -1,3 +1,4 @@
+import { EditorSelection, EditorState } from "@codemirror/state";
 import { createTaskModalMarkdownEditor } from "../../../src/modals/taskModalEditorAdapter";
 import {
 	createTaskModalDetailsEditor,
@@ -25,6 +26,7 @@ describe("taskModalDetailsEditor", () => {
 		const editor = {
 			destroy: jest.fn(),
 			setValue: jest.fn(),
+			editor: { cm: { contentDOM: document.createElement("div") } },
 		} as never;
 		const onChange = jest.fn();
 		const onSubmit = jest.fn();
@@ -84,7 +86,10 @@ describe("taskModalDetailsEditor", () => {
 		const parent = document.createElement("div");
 		const focusNextField = jest.fn(() => true);
 		const focusPreviousField = jest.fn(() => false);
-		createTaskModalMarkdownEditorMock.mockReturnValue({ destroy: jest.fn() } as never);
+		createTaskModalMarkdownEditorMock.mockReturnValue({
+			destroy: jest.fn(),
+			editor: { cm: { contentDOM: document.createElement("div") } },
+		} as never);
 
 		createTaskModalDetailsEditor({
 			app: {} as never,
@@ -107,6 +112,42 @@ describe("taskModalDetailsEditor", () => {
 		expect(focusNextField).toHaveBeenCalledTimes(1);
 		expect(editorOptions.onTab(true)).toBe(false);
 		expect(focusPreviousField).toHaveBeenCalledTimes(1);
+	});
+
+	it.each([
+		["a bullet", "- item"],
+		["a checklist item", "  - [ ] item"],
+		["an ordered item", "1. item"],
+		["a list inside a quote", "> - item"],
+		["an empty bullet", "-"],
+	])("lets the editor indent and outdent %s instead of moving focus", (_case, line) => {
+		const focusNextField = jest.fn(() => true);
+		const focusPreviousField = jest.fn(() => true);
+		const editorOptions = createDetailsEditorWithText(`Intro\n${line}`,line.length + 6, {
+			focusNextField,
+			focusPreviousField,
+		});
+
+		expect(editorOptions.onTab(false)).toBe(false);
+		expect(editorOptions.onTab(true)).toBe(false);
+		expect(focusNextField).not.toHaveBeenCalled();
+		expect(focusPreviousField).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		["plain text", "Some notes"],
+		["a quote", "> quoted"],
+		["a thematic break", "---"],
+		["a hyphenated word", "-word"],
+	])("moves focus on Tab from %s", (_case, line) => {
+		const focusNextField = jest.fn(() => true);
+		const editorOptions = createDetailsEditorWithText(line, line.length, {
+			focusNextField,
+			focusPreviousField: jest.fn(),
+		});
+
+		expect(editorOptions.onTab(false)).toBe(true);
+		expect(focusNextField).toHaveBeenCalledTimes(1);
 	});
 
 	it("lets the editor keep Tab input when modal tab focus movement is disabled", () => {
@@ -152,4 +193,32 @@ describe("taskModalDetailsEditor", () => {
 		expect(editor.setValue).toHaveBeenCalledWith("Parsed details");
 		expect(editor.destroy).toHaveBeenCalledTimes(1);
 	});
+
+	function createDetailsEditorWithText(
+		doc: string,
+		cursor: number,
+		focus: { focusNextField: () => boolean; focusPreviousField: () => boolean }
+	) {
+		const state = EditorState.create({ doc, selection: EditorSelection.cursor(cursor) });
+		createTaskModalMarkdownEditorMock.mockReturnValue({
+			destroy: jest.fn(),
+			editor: { cm: { contentDOM: document.createElement("div"), state } },
+		} as never);
+
+		createTaskModalDetailsEditor({
+			app: {} as never,
+			parent: document.createElement("div"),
+			label: "Details",
+			value: doc,
+			placeholder: "",
+			attachMobileKeyboardScrollGuard: jest.fn(),
+			tabMovesFocus: true,
+			onChange: jest.fn(),
+			onSubmit: jest.fn(),
+			onEscape: jest.fn(),
+			...focus,
+		});
+
+		return createTaskModalMarkdownEditorMock.mock.calls[0][2];
+	}
 });

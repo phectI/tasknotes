@@ -52,7 +52,6 @@ export function hasStaleTaskNotesView(basesView: unknown, plugin: TaskNotesPlugi
  * Requires Obsidian 1.10.1+ (public Bases API with groupBy support)
  */
 export async function registerBasesTaskList(plugin: TaskNotesPlugin): Promise<boolean> {
-	if (!plugin.settings.enableBases) return false;
 	// All views now require Obsidian 1.10.1+ (public Bases API with groupBy support)
 	if (!requireApiVersion("1.10.1")) return false;
 	const logger = createTaskNotesLogger({
@@ -78,7 +77,11 @@ export async function registerBasesTaskList(plugin: TaskNotesPlugin): Promise<bo
 							placeholder: uiText(msg({ message: "Select property for sub-grouping (optional)", context: "bases/registration: registerBasesTaskList.attemptRegistration.options placeholder" })),
 							filter: (prop: string) => {
 								// Show all note, task, and formula properties that could be used for sub-grouping
-								return prop.startsWith("note.") || prop.startsWith("task.") || prop.startsWith("formula.");
+								return (
+									prop.startsWith("note.") ||
+									prop.startsWith("task.") ||
+									prop.startsWith("formula.")
+								);
 							},
 						},
 						{
@@ -86,6 +89,23 @@ export async function registerBasesTaskList(plugin: TaskNotesPlugin): Promise<bo
 							key: "enableSearch",
 							displayName: uiText(msg({ message: "Enable search box", context: "bases/registration: registerBasesTaskList.attemptRegistration.options displayName" })),
 							default: false,
+						},
+						{
+							type: "dropdown",
+							key: "propertyLayout",
+							displayName: uiText(msg({ message: "Property layout", context: "Task List view option" })),
+							default: "auto",
+							options: {
+								auto: uiText(msg({ message: "Auto", context: "Task List property layout" })),
+								"new-line": uiText(msg({ message: "Always new line", context: "Task List property layout" })),
+								"same-line": uiText(msg({ message: "Always same line", context: "Task List property layout" })),
+							},
+						},
+						{
+							type: "toggle",
+							key: "showDescriptionIndicator",
+							displayName: uiText(msg({ message: "Show task description indicator", context: "Task card view option" })),
+							default: true,
 						},
 						{
 							type: "dropdown",
@@ -192,6 +212,12 @@ export async function registerBasesTaskList(plugin: TaskNotesPlugin): Promise<bo
 						displayName: uiText(msg({ message: "Card layout", context: "bases/registration: registerBasesTaskList.attemptRegistration.options displayName" })),
 						default: "default",
 						options: KANBAN_CARD_LAYOUT_OPTIONS,
+					},
+					{
+						type: "toggle",
+						key: "showDescriptionIndicator",
+						displayName: uiText(msg({ message: "Show task description indicator", context: "Task card view option" })),
+						default: true,
 					},
 					{
 						type: "text",

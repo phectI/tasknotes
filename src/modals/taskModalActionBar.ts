@@ -24,11 +24,11 @@ export function createTaskModalActionIcon(
 
 	setTooltip(iconContainer, spec.tooltip, { placement: "top" });
 
-	const icon = iconContainer.createSpan("icon");
+	const icon = iconContainer.createSpan("tn-task-modal__action-glyph");
 	setIcon(icon, spec.iconName);
 
 	if (spec.chip) {
-		iconContainer.addClass("tn-task-modal__chip");
+		iconContainer.addClass("tn-task-modal__chip", "tn-chip", "tn-chip--property");
 		iconContainer.createSpan("action-icon__label");
 	}
 
@@ -40,7 +40,13 @@ export function createTaskModalActionIcon(
 
 	iconContainer.addEventListener("click", activate);
 	iconContainer.addEventListener("keydown", (event) => {
-		if (event.key === "Enter" || event.key === " ") {
+		if (
+			(event.key === "Enter" || event.key === " ") &&
+			!event.ctrlKey &&
+			!event.metaKey &&
+			!event.altKey &&
+			!event.shiftKey
+		) {
 			activate(event);
 		}
 	});

@@ -54,9 +54,10 @@ describe('Issue #2555: saved project trigger matches what settings shows', () =>
 	test('an explicitly disabled project trigger stays disabled', () => {
 		const result = parseWithSaved(
 			savedTriggers({ trigger: '+', enabled: false }),
-			'Send Report !high +Admin'
+			'!high Send Report +Admin'
 		);
 		expect(result.projects).toEqual([]);
 		expect(result.title).toBe('Send Report +Admin');
+		expect(result.priority).toBe('high');
 	});
 });

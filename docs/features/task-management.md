@@ -19,9 +19,21 @@ TaskNotes also supports **Natural Language Creation**, which allows you to creat
 
 In most workflows, users combine both approaches: fast capture with natural language, then occasional structured edits in the modal when more precision is needed.
 
+### Natural Language Selector Rules
+
+Tag, context, project and custom-field selectors must start at the beginning of input or after whitespace (including tabs). `Task @work` extracts a context; `task@work` and `Task (@work)` remain literal. Boundaries use the original input: `Task @work+project` extracts `work` but keeps `+project` in the title. These selector rules preserve email addresses such as `jane+work@example.com`, URL fragments, and `C++programming`. Status/priority phrase matching and date parsing are separate; this is not a general URL or code shield.
+
+Only the first line is parsed; the remaining lines become details. Wikilinks, quoted spans (double quotes, single quotes or backticks), and backslash-escaped words are protected. For example, `[[Meeting @ Work]]`, `"[[Email@domain.com]]"`, and `\\oggi` are literal text. Quoting removes the surrounding quote delimiters; escaping removes the leading backslash.
+
+Repeated project prefixes remove only the first configured prefix: `++personal` selects project `+personal`. With a custom prefix `::`, `::::personal` selects `::personal`. Linked projects are returned before simple projects, preserving order within each group.
+
+Italian relative days `oggi`, `domani`, and `dopodomani` use the local calendar date. Bare words follow the default date setting; `entro oggi` and `per domani` set Due, while `programmato per oggi` sets Scheduled. This is partial Italian date support, not a complete Italian date grammar. Links, metadata, escaped words, and details containing these words are not converted to dates.
+
 ### Highlighting in Natural Language Input
 
 As you type, the parts of the input that set a value are highlighted in the natural language field: dates (blue), recurrence (purple), time estimates (orange), priority (red), status (green), and tags, contexts, projects and custom fields (accent color). Text that is not highlighted becomes the title. A highlighted phrase can still stay in the title, as in "weekly review" or "Monday's meeting", where the phrase both names the task and sets the value.
+
+To keep any highlighted word or phrase as title text, place the cursor immediately after it and press **Backspace**. The highlight disappears, and TaskNotes keeps the text in the title as you type. Press **Backspace** again to delete a character as usual. Editing the released text lets TaskNotes recognize it again. For example, release `May 1` in `Plan the May 1 launch` to keep the date in the title.
 
 To change the colors, target the `tn-nlp-highlight` class, or one kind such as `tn-nlp-highlight--due`, in a CSS snippet.
 
@@ -32,7 +44,7 @@ The natural language input field includes auto-suggestion functionality that act
 - **@** - Shows available contexts from existing tasks
 - **#** - Shows available tags from existing tasks
 - **+** - Shows files from your vault as project suggestions
-- **\*** - Shows available status options (configurable trigger in Settings → Features)
+- **\*** - Shows available status options (configurable trigger in Settings → TaskNotes → Properties → Status)
 
 In task creation and edit fields, focusing the tags or contexts input also opens the available suggestions immediately, so you can pick from the current vocabulary without typing a first character.
 
@@ -51,14 +63,14 @@ Project suggestions search across:
 - File names (basename without extension)
 - Frontmatter titles (using your configured field mapping)
 - Frontmatter aliases
-- Optional filtering by required tags, folders, and a specific frontmatter property/value defined in Settings → Appearance & UI → Project Autosuggest
+- Optional filtering by required tags, folders, and a specific frontmatter property/value defined in Settings → TaskNotes → Properties → Projects → Autosuggestion filters (advanced)
 
 Selecting a project suggestion inserts it as `+[[filename]]`, creating a wikilink to the file while maintaining the `+` project marker that the natural language parser recognizes.
 
 
 #### Enhanced Project Auto‑suggester (configurable cards)
 
-Project suggestions can display configurable multi‑row cards and support smarter search. Configure up to 3 rows using a simple token syntax in Settings → Appearance & UI → Project Autosuggest.
+Project suggestions can display configurable multi‑row cards and support smarter search. Configure up to 3 rows using a simple token syntax in Settings → TaskNotes → Properties → Projects.
 
 - Properties: file.basename, file.name, file.path, file.parent, title, aliases, and any frontmatter key
 - Flags:
@@ -76,7 +88,7 @@ Search behavior
 
 - Defaults: + search always includes file basename, title (via your field mapping), and aliases
 - |s flag: add more searchable fields on top of the defaults (e.g., file.path or a custom frontmatter key like customer)
-- Fuzzy: optional fuzzy matching can be enabled in settings for broader, multi‑word matches
+- Fuzzy: the project picker always matches fuzzily, so partial and multi‑word queries find projects
 
 Performance tips
 
@@ -98,7 +110,7 @@ When typing the status trigger character (default `*`) in the natural language i
 
 Status suggestions allow quick selection of statuses when creating tasks. For example, typing `*in` shows "In Progress" as a suggestion if that's one of your configured statuses.
 
-Clicking a task card's status indicator cycles through statuses in the order configured under **Settings → Task Properties → Status**. A status can optionally define a specific **Next status** for forward cycling; otherwise TaskNotes uses the configured order. Statuses marked **Skip when cycling** are left out of the ordered click cycle, but remain available through menus, suggestions, direct edits, and explicit next-status jumps. When **Reset status after each occurrence** is on and the first status marked **Completed** has a **Next status**, recurring tasks follow the same cycle and complete the occurrence when it reaches a completed status. Otherwise, a click completes the occurrence directly. See [Recurring Tasks](recurring-tasks.md#completion-tracking).
+Clicking a task card's status indicator cycles through statuses in the order configured under **Settings → TaskNotes → Properties → Status**. A status can optionally define a specific **Next status** for forward cycling; otherwise TaskNotes uses the configured order. Statuses marked **Skip when cycling** are left out of the ordered click cycle, but remain available through menus, suggestions, direct edits, and explicit next-status jumps. When **Reset status after each occurrence** is on and the first status marked **Completed** has a **Next status**, recurring tasks follow the same cycle and complete the occurrence when it reaches a completed status. Otherwise, a click completes the occurrence directly. See [Recurring Tasks](recurring-tasks.md#completion-tracking).
 
 Additionally, you can convert any line type in your notes to TaskNotes using the **Instant Conversion** feature. This works with checkboxes, bullet points, numbered lists, blockquotes, headers, and plain text lines.
 
@@ -181,7 +193,18 @@ attachments:
   - "[[Files/invoice.pdf]]"
 ```
 
-Each entry links to a file in the vault by its full path. The property name follows the `attachments` field mapping, and the field can be used in Bases filters, formulas and columns like other list properties.
+Each entry links to a file in the vault by its full path. If you rename or move an attachment or its folder, Obsidian updates the link in the format set in **Settings → Files and links → New link format**, which by default is the shortest path that identifies the file, such as `[[invoice.pdf]]`. TaskNotes finds the file either way. The property name follows the `attachments` field mapping, and the field can be used in Bases filters, formulas and columns like other list properties.
+
+### Showing file names in a Bases table
+
+TaskNotes views (Task List, Kanban, Calendar and task links in notes) name each attachment by its file, such as *invoice.pdf*. Obsidian's own table view shows the property as stored, so the `attachments` column lists full vault paths, except for links Obsidian has rewritten after a rename. To show file names in a table, add this formula to the `.base` file and show `formula.attachmentNames` as a column instead of `attachments`:
+
+```yaml
+formulas:
+  attachmentNames: 'attachments.map(if(value.asFile(), value.asFile().asLink(value.asFile().name), value))'
+```
+
+Each name links to its file. A link to a file that no longer exists keeps its path, so it stays visible. If you renamed the `attachments` field mapping, use your property name, for example `note["files"]` instead of `attachments`. You can also create the formula from the table's **Properties** menu instead of editing the file, and give the column a display name such as *Attachments*.
 
 ### Managing attachments in the task modals
 
@@ -207,7 +230,9 @@ Task cards show a paperclip with the number of attachments next to their other b
 
 TaskNotes can automatically archive tasks when they transition into a status that has auto-archiving enabled. This keeps completed work out of your active lists without requiring manual cleanup.
 
-Configure auto-archiving per status from **Settings → Task Properties → Task Statuses**. Each status card includes an **Auto-archive** toggle and a **Delay (minutes)** input (1–1440). When you turn the toggle on for a status, any task moved into that status is queued for archiving once the delay elapses. Moving the task to a different status before the timer expires cancels the pending archive automatically.
+Configure auto-archiving per status from **Settings → TaskNotes → Properties → Status**. Each status card includes an **Auto-archive** toggle and a **Delay (minutes)** input (1–525,600 minutes, up to one year). When you turn the toggle on for a status, any task moved into that status is queued for archiving once the delay elapses. Moving the task to a different status before the timer expires cancels the pending archive automatically.
+
+Recurring tasks are not auto-archived while their series is running, even in an auto-archive status. A series with a `COUNT` or `UNTIL` limit that has ended is archived like a regular task (see [When a series ends](recurring-tasks.md#when-a-series-ends)).
 
 The auto-archive queue runs in the background and persists across plugin restarts. If TaskNotes was closed while an archive was pending, the task will be archived shortly after the plugin loads again as long as it still matches the configured status.
 
@@ -233,7 +258,9 @@ You can record a task's completion — and choose the date it is recorded agains
 
 An action is disabled when the date it needs is not set — for example *Completed on schedule* on a task with no scheduled date — rather than silently falling back to another date. Recurring tasks also get a **Skip instance** action alongside these.
 
-By default the actions are grouped under a single **Mark complete or skip** entry (**Mark complete** for non-recurring tasks). To show them directly in the menu instead — set off by dividers — turn off **Settings → Appearance & UI → Task cards → Group complete and skip actions in a submenu**.
+On a recurring task, the status control is labelled **Series status**: in the context menu, the status picker, the edit modal and the notice that follows. It sets the status of the whole series and records no occurrence, so choosing a completed status there does not complete today's occurrence. To complete or skip one occurrence, use **Mark complete or skip**. A [materialized occurrence note](recurring-tasks.md#materialized-occurrence-notes) has no rule of its own, so its control stays **Status** and completes that occurrence.
+
+By default the actions are grouped under a single **Mark complete or skip** entry (**Mark complete** for non-recurring tasks). To show them directly in the menu instead — set off by dividers — turn off **Settings → TaskNotes → Appearance & interaction → Task cards → Group complete and skip actions in a submenu**.
 
 ![Completion actions grouped under a submenu (default)](../assets/feature-completion-date-actions.png)
 

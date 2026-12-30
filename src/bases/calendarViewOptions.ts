@@ -175,7 +175,7 @@ function buildCalendarEventOptions(
 				type: "toggle",
 				key: "showScheduledToDueSpan",
 				displayName: t("layout.spanScheduledToDue"),
-				default: calendarSettings.defaultShowScheduledToDueSpan,
+				default: false,
 				shouldHide: () =>
 					!readBooleanOption(
 						config,
@@ -286,6 +286,32 @@ function buildCalendarViewModeOptions(
 			max: 365,
 			step: 1,
 			shouldHide: () => getCalendarView(config, defaultView) !== "listWeek",
+		},
+		{
+			type: "toggle",
+			key: "showAgendaStrip",
+			displayName: uiText(msg({ message: "Show agenda date strip", context: "calendar composition option" })),
+			default: true,
+			shouldHide: () => getCalendarView(config, defaultView) !== "listWeek",
+		},
+		{
+			type: "toggle",
+			key: "showMonthDayPanel",
+			displayName: uiText(msg({ message: "Show selected day panel", context: "calendar composition option" })),
+			default: false,
+			shouldHide: () => getCalendarView(config, defaultView) !== "dayGridMonth",
+		},
+		{
+			// Same option as Task List and Kanban; applies to list rows only.
+			type: "toggle",
+			key: "hideTopLevelSubtasks",
+			displayName: uiText(msg({ message: "Hide top-level subtasks", context: "bases/registration: registerBasesTaskList.attemptRegistration.options displayName" })),
+			default: false,
+			shouldHide: () => {
+				const viewType = getCalendarView(config, defaultView);
+				return viewType !== "listWeek" &&
+					!(viewType === "dayGridMonth" && config.get("showMonthDayPanel") === true);
+			},
 		},
 		{
 			type: "dropdown",
@@ -441,10 +467,7 @@ function buildCalendarDayCellOptions(
 			type: "slider",
 			key: "dayMaxEvents",
 			displayName: t("layout.dayMaxEvents"),
-			default:
-				typeof calendarSettings.dayMaxEvents === "number"
-					? calendarSettings.dayMaxEvents
-					: 0,
+			default: 0,
 			min: 0,
 			max: 20,
 			step: 1,
@@ -561,7 +584,7 @@ function buildCalendarAdvancedOptions(
 				type: "toggle",
 				key: "slotEventOverlap",
 				displayName: t("layout.slotEventOverlap"),
-				default: calendarSettings.slotEventOverlap,
+				default: true,
 				shouldHide: shouldHideTimeGridOption,
 			},
 			{
@@ -578,7 +601,7 @@ function buildCalendarAdvancedOptions(
 				type: "slider",
 				key: "eventMaxStack",
 				displayName: t("layout.eventMaxStack"),
-				default: calendarSettings.eventMaxStack ?? 0,
+				default: 0,
 				min: 0,
 				max: 10,
 				step: 1,
@@ -588,10 +611,7 @@ function buildCalendarAdvancedOptions(
 				type: "slider",
 				key: "dayMaxEventRows",
 				displayName: t("layout.dayMaxEventRows"),
-				default:
-					typeof calendarSettings.dayMaxEventRows === "number"
-						? calendarSettings.dayMaxEventRows
-						: 0,
+				default: 0,
 				min: 0,
 				max: 10,
 				step: 1,

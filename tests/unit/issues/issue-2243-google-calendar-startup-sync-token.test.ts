@@ -35,9 +35,11 @@ describe("Issues #2243/#2553: Google Calendar events after restart", () => {
 			},
 			saveSettingsDataOnly: jest.fn().mockResolvedValue(undefined),
 		} as unknown as TaskNotesPlugin;
+		let connectionGeneration = 0;
 		const oauthService = {
 			isConnected: jest.fn().mockResolvedValue(true),
 			getValidToken: jest.fn().mockResolvedValue("token"),
+			getConnectionGeneration: jest.fn(() => connectionGeneration),
 		} as unknown as OAuthService;
 
 		const requestedUrls: string[] = [];
@@ -79,6 +81,19 @@ describe("Issues #2243/#2553: Google Calendar events after restart", () => {
 		await service.refreshAllCalendars();
 		const laterRequest = requestedUrls.filter((url) => url.includes("/events?")).pop() as string;
 		expect(new URL(laterRequest).searchParams.get("syncToken")).toBe("fresh-token");
+		expect(service.getAllEvents().map((event) => event.title)).toEqual(["Existing meeting"]);
+
+		service.clearCache();
+		await service.refreshAllCalendars();
+		const clearedCacheRequest = requestedUrls.filter((url) => url.includes("/events?")).pop() as string;
+		expect(new URL(clearedCacheRequest).searchParams.has("syncToken")).toBe(false);
+		expect(service.getAllEvents().map((event) => event.title)).toEqual(["Existing meeting"]);
+
+		connectionGeneration++;
+		expect(service.getAllEvents()).toEqual([]);
+		await service.refreshAllCalendars();
+		const changedConnectionRequest = requestedUrls.filter((url) => url.includes("/events?")).pop() as string;
+		expect(new URL(changedConnectionRequest).searchParams.has("syncToken")).toBe(false);
 		expect(service.getAllEvents().map((event) => event.title)).toEqual(["Existing meeting"]);
 	});
 });

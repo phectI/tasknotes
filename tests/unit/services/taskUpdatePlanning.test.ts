@@ -37,6 +37,7 @@ function createFieldMapper(): TaskUpdateFieldMapper {
 			completedDate: "completedDate",
 			dateModified: "dateModified",
 			recurrence: "recurrence",
+			skippedInstances: "skipHistory",
 			blockedBy: "blockedBy",
 		};
 		return fields[field] ?? field;
@@ -232,6 +233,44 @@ describe("taskUpdatePlanning", () => {
 		}
 	);
 
+	it.each([
+		["2026-04-13", undefined],
+		["2026-04-20", "2026-04-14"],
+	])("distinguishes a reopened schedule of %s from a manual move", (scheduled, movedOriginal) => {
+		const result = buildTaskUpdateRecurrenceUpdates({
+			originalTask: createTask({
+				recurrence: "DTSTART:20260413;FREQ=DAILY",
+				scheduled: "2026-04-14",
+				skipped_instances: ["2026-04-13"],
+				googleCalendarEventId: "master-event-id",
+			}),
+			updates: { scheduled, skipped_instances: [] },
+			maintainDueDateOffsetInRecurring: false,
+		});
+
+		expect(result.googleCalendarExceptionOriginalScheduled).toBe(movedOriginal);
+	});
+
+	it("preserves a pending moved occurrence when reopening a different date", () => {
+		const result = buildTaskUpdateRecurrenceUpdates({
+			originalTask: createTask({
+				recurrence: "DTSTART:20260413;FREQ=DAILY",
+				scheduled: "2026-04-15",
+				due: "2026-04-16",
+				recurrence_original_date: "2026-04-14",
+				skipped_instances: ["2026-04-13"],
+			}),
+			updates: { scheduled: "2026-04-13", due: "2026-04-14", skipped_instances: [] },
+			maintainDueDateOffsetInRecurring: true,
+		});
+
+		expect(result).toMatchObject({
+			scheduled: "2026-04-15",
+			due: "2026-04-16",
+			recurrence_original_date: "2026-04-14",
+		});
+	});
+
 	it("adds DTSTART when a scheduled recurring task moves and the rule lacks DTSTART", () => {
 		const addDTSTARTToRecurrenceRuleFn = jest.fn(() => "DTSTART:20260519;FREQ=DAILY");
 
@@ -332,6 +371,27 @@ describe("taskUpdatePlanning", () => {
 		expect(result.finalTags).toEqual([]);
 	});
 
+	it("persists and protects the task's stable ID during frontmatter updates", () => {
+		const frontmatter: Record<string, unknown> = {};
+
+		applyTaskUpdateFrontmatterChange({
+			frontmatter,
+			originalTask: createTask({ id: "stable-task-id" }),
+			updates: {
+				id: "replacement-id",
+				customFrontmatter: { id: "custom-replacement-id" },
+			},
+			recurrenceUpdates: {},
+			dateModified: "2026-05-19T09:00:00.000Z",
+			fieldMapper: createFieldMapper(),
+			taskIdentification: { method: "tag", tag: "task" },
+			storeTitleInFilename: false,
+			updateCompletedDateInFrontmatter: jest.fn(),
+		});
+
+		expect(frontmatter.id).toBe("stable-task-id");
+	});
+
 	it("clears contexts and blockedBy when an update explicitly sets them to empty arrays", () => {
 		const frontmatter: Record<string, unknown> = {
 			title: "Old",
@@ -360,6 +420,28 @@ describe("taskUpdatePlanning", () => {
 
 		expect(frontmatter).not.toHaveProperty("contexts");
 		expect(frontmatter).not.toHaveProperty("blockedBy");
+	});
+
+	it("writes an explicit empty skip history to its configured frontmatter field", () => {
+		const frontmatter = { skipHistory: ["2026-04-13"] };
+		applyTaskUpdateFrontmatterChange({
+			frontmatter,
+			originalTask: createTask({ skipped_instances: ["2026-04-13"] }),
+			updates: { skipped_instances: [] },
+			recurrenceUpdates: {},
+			dateModified: "2026-04-13T12:00:00.000Z",
+			fieldMapper: createFieldMapper(),
+			taskIdentification: {
+				method: "tag",
+				tag: "task",
+				propertyName: "",
+				propertyValue: "",
+			},
+			storeTitleInFilename: false,
+			updateCompletedDateInFrontmatter: jest.fn(),
+		});
+
+		expect(frontmatter.skipHistory).toEqual([]);
 	});
 
 	it("leaves contexts and blockedBy alone when the update omits them or keeps values", () => {
@@ -413,8 +495,8 @@ describe("taskUpdatePlanning", () => {
 
 	it("builds the returned task state from the same planned mutation", () => {
 		const updated = buildUpdatedTaskFromPlan({
-			originalTask: createTask({ completedDate: undefined }),
-			updates: { status: "done", details: "A\r\nB" },
+			originalTask: createTask({ id: "stable-task-id", completedDate: undefined }),
+			updates: { id: "replacement-id", status: "done", details: "A\r\nB" },
 			recurrenceUpdates: { scheduled: "2026-05-20" },
 			newPath: "Tasks/renamed.md",
 			dateModified: "2026-05-19T09:00:00.000Z",
@@ -425,6 +507,7 @@ describe("taskUpdatePlanning", () => {
 		});
 
 		expect(updated).toMatchObject({
+			id: "stable-task-id",
 			status: "done",
 			scheduled: "2026-05-20",
 			path: "Tasks/renamed.md",

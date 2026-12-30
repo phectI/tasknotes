@@ -13,13 +13,17 @@ import {
 	getReminderTooltip,
 } from "./taskCardHelpers";
 import { createBadgeIndicator, updateBadgeIndicator } from "./taskCardIndicators";
-import { removeRelationshipContainer } from "./taskCardRelationshipExpansion";
-import { getBlockedByTaskPaths } from "./taskCardRelationships";
+import {
+	BLOCKING_TASKS_SELECTOR,
+	removeRelationshipContainer,
+} from "./taskCardRelationshipExpansion";
+import { getActiveBlockedByTaskPaths } from "./taskCardRelationships";
 import { type TaskCardPresentationOptions } from "./taskCardPresentation";
 
 export interface TaskCardSecondaryBadgeOptions {
 	propertyLabels?: TaskCardPresentationOptions["propertyLabels"];
 	showSecondaryBadges?: boolean;
+	showDescriptionIndicator?: boolean;
 }
 
 export interface TaskCardSecondaryBadgeHandlers {
@@ -103,6 +107,15 @@ export function isTaskCardSubtasksExpanded(task: TaskInfo, plugin: TaskNotesPlug
 	);
 }
 
+function syncBadgeInteractionLayout(card: HTMLElement): void {
+	const badges = card.querySelector<HTMLElement>(".task-card__badges");
+	const interactive = Boolean(badges?.querySelector('[role="button"]'));
+	badges?.classList.toggle("task-card__badges--interactive", interactive);
+	card.classList.toggle("task-card--has-interactive-badges", interactive);
+	card.classList.toggle("task-card--has-decorative-badges", Boolean(badges?.childElementCount) && !interactive);
+	card.classList.toggle("task-card--has-chevron", Boolean(badges?.querySelector(".task-card__chevron")));
+}
+
 function removeSecondaryBadges(card: HTMLElement): void {
 	for (const selector of SECONDARY_BADGE_SELECTORS) {
 		for (const badge of card.querySelectorAll(selector)) {
@@ -110,8 +123,9 @@ function removeSecondaryBadges(card: HTMLElement): void {
 		}
 	}
 	removeRelationshipContainer(card, ".task-card__subtasks");
-	removeRelationshipContainer(card, ".task-card__blocking");
+	removeRelationshipContainer(card, BLOCKING_TASKS_SELECTOR);
 	removeRelationshipContainer(card, ".task-card__blocked-by");
+	syncBadgeInteractionLayout(card);
 }
 
 function updateChevronElement(
@@ -209,21 +223,25 @@ function createProjectSubtasksToggleHandler(
 	};
 }
 
-function createBlockingToggleClickHandler(
-	task: TaskInfo,
+export function setTaskCardBlockingControlExpanded(control: HTMLElement, expanded: boolean): void {
+	control.classList.toggle("task-card__blocking-toggle--expanded", expanded);
+	control.setAttribute("aria-expanded", String(expanded));
+}
+
+export async function toggleTaskCardBlockingExpansion(
 	card: HTMLElement,
-	handlers: TaskCardSecondaryBadgeHandlers
-): () => void {
-	return () => {
-		void (async () => {
-			const toggle = card.querySelector<HTMLElement>(".task-card__blocking-toggle");
-			if (!toggle) {
-				return;
-			}
-			const expanded = toggle.classList.toggle("task-card__blocking-toggle--expanded");
-			await handlers.toggleBlockingTasks(card, task, expanded);
-		})();
-	};
+	task: TaskInfo,
+	handlers: Pick<TaskCardSecondaryBadgeHandlers, "toggleBlockingTasks">
+): Promise<void> {
+	const expanded = !card.querySelector(BLOCKING_TASKS_SELECTOR);
+	for (const control of card.querySelectorAll<HTMLElement>(
+		'.task-card__blocking-toggle, .task-card__metadata-pill--blocking[role="button"]'
+	)) {
+		if (control.closest(".task-card") === card) {
+			setTaskCardBlockingControlExpanded(control, expanded);
+		}
+	}
+	await handlers.toggleBlockingTasks(card, task, expanded);
 }
 
 function createBlockedByToggleClickHandler(
@@ -340,14 +358,18 @@ function renderDependencyToggles(
 			className: "task-card__blocking-toggle is-visible",
 			icon: "git-branch",
 			tooltip: toggleLabel,
-			onClick: createBlockingToggleClickHandler(task, card, handlers),
+			onClick: () => void toggleTaskCardBlockingExpansion(card, task, handlers),
 		});
 		if (toggle) {
 			toggle.dataset.count = String(blockingCount);
+			setTaskCardBlockingControlExpanded(
+				toggle,
+				Boolean(card.querySelector(BLOCKING_TASKS_SELECTOR))
+			);
 		}
 	}
 
-	const blockedByPaths = getBlockedByTaskPaths(task, plugin.app);
+	const blockedByPaths = getActiveBlockedByTaskPaths(task, plugin);
 	if (blockedByPaths.length > 0) {
 		const toggleLabel = `${tTaskCard(plugin, "blockedBadge")} (${blockedByPaths.length})`;
 		const toggle = createBadgeIndicator({
@@ -390,7 +412,7 @@ export function renderTaskCardSecondaryBadges(options: RenderTaskCardSecondaryBa
 		});
 	}
 
-	if (hasDetails) {
+	if (hasDetails && propertyOptions.showDescriptionIndicator !== false) {
 		createBadgeIndicator({
 			container: badgesContainer,
 			className: "task-card__details-indicator",
@@ -414,6 +436,7 @@ export function renderTaskCardSecondaryBadges(options: RenderTaskCardSecondaryBa
 
 	renderProjectBadges(options, badgesContainer);
 	renderDependencyToggles(options, badgesContainer);
+	syncBadgeInteractionLayout(options.card);
 }
 
 function updateProjectBadges(options: UpdateTaskCardSecondaryBadgesOptions): void {
@@ -488,6 +511,7 @@ function updateProjectBadges(options: UpdateTaskCardSecondaryBadgesOptions): voi
 			} else {
 				removeRelationshipContainer(card, ".task-card__subtasks");
 			}
+			syncBadgeInteractionLayout(card);
 		})
 		.catch((error: unknown) => {
 			logger.error("Error checking if task is used as project in update", {
@@ -512,11 +536,11 @@ function updateBlockingToggle(options: UpdateTaskCardSecondaryBadgesOptions): vo
 		className: "task-card__blocking-toggle is-visible",
 		icon: "git-branch",
 		tooltip: toggleLabel,
-		onClick: createBlockingToggleClickHandler(task, card, handlers),
+		onClick: () => void toggleTaskCardBlockingExpansion(card, task, handlers),
 	});
 
 	if (!shouldExist) {
-		removeRelationshipContainer(card, ".task-card__blocking");
+		removeRelationshipContainer(card, BLOCKING_TASKS_SELECTOR);
 		return;
 	}
 
@@ -528,7 +552,9 @@ function updateBlockingToggle(options: UpdateTaskCardSecondaryBadgesOptions): vo
 	toggle.classList.remove("is-hidden");
 	toggle.dataset.count = String(blockingCount);
 
-	if (toggle.classList.contains("task-card__blocking-toggle--expanded")) {
+	const expanded = Boolean(card.querySelector(BLOCKING_TASKS_SELECTOR));
+	setTaskCardBlockingControlExpanded(toggle, expanded);
+	if (expanded) {
 		handlers.toggleBlockingTasks(card, task, true).catch((error: unknown) => {
 			getTaskCardBadgeLogger(plugin).error("Error refreshing blocking tasks", {
 				category: "internal",
@@ -542,7 +568,7 @@ function updateBlockingToggle(options: UpdateTaskCardSecondaryBadgesOptions): vo
 
 function updateBlockedByToggle(options: UpdateTaskCardSecondaryBadgesOptions): void {
 	const { card, task, plugin, handlers } = options;
-	const blockedByPaths = getBlockedByTaskPaths(task, plugin.app);
+	const blockedByPaths = getActiveBlockedByTaskPaths(task, plugin);
 	const shouldExist = blockedByPaths.length > 0;
 	const toggleLabel = `${tTaskCard(plugin, "blockedBadge")} (${blockedByPaths.length})`;
 
@@ -608,7 +634,7 @@ export function updateTaskCardSecondaryBadges(options: UpdateTaskCardSecondaryBa
 	});
 
 	updateBadgeIndicator(card, ".task-card__details-indicator", {
-		shouldExist: hasDetails,
+		shouldExist: hasDetails && propertyOptions.showDescriptionIndicator !== false,
 		className: "task-card__details-indicator",
 		icon: "file-text",
 		tooltip: tTaskCard(plugin, "detailsTooltip"),
@@ -628,4 +654,5 @@ export function updateTaskCardSecondaryBadges(options: UpdateTaskCardSecondaryBa
 	updateProjectBadges({ ...options, mainRow: mainRow ?? badgesContainer });
 	updateBlockingToggle(options);
 	updateBlockedByToggle(options);
+	syncBadgeInteractionLayout(card);
 }

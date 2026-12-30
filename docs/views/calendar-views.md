@@ -26,7 +26,7 @@ The Mini Calendar displays a month-based view that shows which days contain task
 
 - **Date Navigation**: Click any date to open a fuzzy selector modal showing all notes associated with that date
 - **Keyboard Navigation**: Navigate the calendar using arrow keys and select dates with Enter
-- **Heatmap Styling**: Visual indicators show the density of tasks or notes on each day
+- **Date Density**: Small marks beneath dates show the density of tasks or notes without filling the cells. Today keeps the strong accent mark independently of the selected date.
 - **Configurable Date Property**: Set which date property to track (not limited to tasks - can display any dated notes based on configured property)
 - **Month Navigation**: Browse forward and backward through months to view historical and future task distribution
 Mini Calendar is commonly used as an entry view: select a date, then open Task List, Agenda, or Calendar for execution.
@@ -37,9 +37,9 @@ The Calendar View provides multiple view modes (month, week, day, year, list, an
 
 ### Selecting and Rescheduling Multiple Tasks
 
-Use **Ctrl/Cmd-click** to select individual task markers, or **Shift-click** to select a range. You can also turn on **Select tasks** in the calendar toolbar, then click or tap tasks. Selected tasks have an outline, and the selection badge shows the number of distinct tasks. Escape or the badge clears the selection. Navigating to another date range clears it too. Selection is shared across Task List, Kanban, and Calendar panes, so clearing it in one clears it in all of them.
+Use **Shift-click** to start a selection or select a range, then click or **Ctrl/Cmd-click** markers to add or remove them. You can also turn on **Select tasks** in the calendar toolbar, then click or tap tasks. While no selection is active, Ctrl/Cmd-click or middle-click opens a task's note in a new tab. Selected tasks have an outline, and the selection badge shows the number of distinct tasks. Escape or the badge clears the selection. Navigating to another date range clears it too. Selection is shared across Task List, Kanban, and Calendar panes, so clearing it in one clears it in all of them.
 
-Open **Task options** in the toolbar, or right-click a selected marker, to change the selected tasks together. **Scheduled date** and **Due date** offer quick dates and **Pick date & time…** for any date with an optional time. This assigns the same value to every selected task; choosing a date without a time makes that property date-only. Cancel leaves the tasks unchanged.
+Open **Task options** in the toolbar, or right-click a selected marker, to change the selected tasks together. **Scheduled date** and **Due date** open the date picker, with quick dates, +/- day and week options and **Pick date & time…** for any date with an optional time. A date assigns the same value to every selected task, and the +/- options move each task's own date; choosing a date without a time makes that property date-only. Dismissing the picker leaves the tasks unchanged.
 
 Drag a selected marker to move the group while keeping relative dates and local times:
 
@@ -55,13 +55,20 @@ The focused marker's Alt+arrow keyboard move also moves the selected group. Resi
 
 The Calendar View supports the following view modes:
 
-- **Month**: Month grid showing all-day and timed events
+- **Month**: Month grid showing all-day and timed events. By default, clicking a day opens the creation menu and clicking a date number opens the daily note. Turn on **Show selected day panel** in the view options to select a day and list its tasks, with **Add task** for that date.
+
+Busy timed columns collapse overlapping appointments into a labelled stack when there is not enough room to read them side by side. Open the stack to access its appointments without widening the whole week. At narrow widths, day buttons above the grid reveal offscreen dates; **Today** also brings the current day into view. Overflow lists stay within the visible calendar pane and scroll vertically. All-day bars use single-line ellipsis in the grid, while overflow rows wrap their titles.
 - **Week**: Week view with hourly time slots for detailed scheduling
 - **Day**: Single day view with hourly breakdown
 - **Year**: Annual overview showing event distribution across months
 - **List**: Chronological list of events. TaskNotes also includes a dedicated Agenda command that opens this mode via its own `.base` file for quick reviews.
+  Task cards in the list leave out the scheduled or due date their row already sits under. Click the calendar or flag icon before a task (which also shows the time of timed tasks) to change that date. Recurring tasks show their occurrence date on the card instead.
 - **Custom Days**: Configurable multi-day view (2-10 days)
 View modes can be switched within a single `.base` file based on planning horizon (day, week, month, year, or custom range).
+
+The view switch shows full names when there is room and short labels in narrow panes. A week view temporarily opens as a list below 640px unless you explicitly choose a view in that pane. This automatic adjustment does not change the `.base` file, and widening the pane restores the week view.
+
+Constrained calendar blocks prioritize the task title over glyphs and time labels; hover for the full details. Due markers use a flag and dotted edge to distinguish a deadline from the same task's scheduled placement. List entries retain their event times and label deadlines separately. Recurring projections remain available through the date's **+ more** chooser on crowded days.
 
 | Week View | Day View | Year View |
 |-----------|----------|-----------|
@@ -120,10 +127,13 @@ The calendar provides different behaviors depending on which type of recurring e
 
 **Dragging Pattern Instances (Dashed Border)**:
 
-- Updates the DTSTART time in the recurrence rule
-- Changes when all future pattern instances appear
-- Does not affect the independently scheduled next occurrence
-- Notice: "Updated recurring pattern time. All future instances now appear at this time."
+What a drop changes depends on where the instance lands:
+
+- **Same day, another time**: updates the time in the recurrence rule's `DTSTART`, so every later pattern instance appears at the new time. The independently scheduled next occurrence keeps its own time. Notice: "Series time changed to 14:00. Later occurrences now appear at this time; the next occurrence keeps its own time."
+- **Another day, or between the all-day row and a time slot**: moves only that instance. TaskNotes creates an [occurrence note](../features/recurring-tasks.md#materialized-occurrence-notes) for the instance's date, scheduled where you dropped it, and leaves the recurrence rule unchanged. Notice: "Moved the Nov 29, 2026 occurrence to Nov 30, 2026 09:00. Other occurrences are unchanged." Undo deletes the new occurrence note.
+- **Same day and time**: nothing changes.
+
+Resizing a pattern instance changes the task's time estimate, which every instance uses.
 
 #### Flexible Scheduling
 
@@ -159,7 +169,7 @@ The Calendar View provides several display options that control what types of ev
 - **Show due**: Display tasks with due dates
 - **Show timeblocks**: Display time-blocking entries
 - **Show recurring**: Display recurring task events
-- **Show ICS events**: Display events from imported ICS calendars
+- **Calendar subscriptions**: Show or hide each ICS calendar subscription
 - **Show time entries**: Display time tracking entries
 - **All-day slot**: Show or hide the all-day event area at the top of time grid views (Week, Day, and Custom views)
 - **Show hourly breakdown**: Turn this off to show only the all-day area in Week, Day, and Custom views. The all-day area then fills the calendar height (unless the height is set to auto) and shows every event by default. Timed events are not shown while the hourly breakdown is hidden.
@@ -171,6 +181,18 @@ The Calendar View provides several display options that control what types of ev
 Multiple saved calendar views can store different option sets (for example planning vs focus), avoiding repeated manual toggles.
 
 The **All-day slot** option is particularly useful when you have many all-day tasks on a single date, as hiding it can resolve scrolling issues and make the hourly time slots more accessible. When disabled, all-day events will not be displayed in time grid views, but they will still appear in month view.
+
+#### Property-based event colours
+
+Property-based events use the theme accent colour. To colour them differently, use a [CSS snippet](https://help.obsidian.md/snippets). Each property-based event has a `data-file-path` attribute with its note's vault-relative path, so a snippet can match notes by folder or name. This snippet colours events from notes in the `Meetings` folder blue:
+
+```css
+.tnc-item[data-event-type="property-based"][data-file-path^="Meetings/"] {
+	--tnc-c: var(--color-blue) !important;
+}
+```
+
+`--tnc-c` sets the event's colour; the calendar uses it for the left border and a lighter tint of it for the fill, as it does for task events. `!important` is needed because the calendar sets the accent colour on each event directly. Theme colours such as `var(--color-blue)` follow light and dark mode.
 
 #### Multi-Day Task Spans
 
@@ -215,7 +237,7 @@ The Calendar View includes a Time Entry Editor Modal for creating time tracking 
 
 #### Editing Time Entries
 
-Time entries displayed on the calendar can be selected to open the Time Entry Editor Modal for modification. The modal provides fields for adjusting start time, end time, associated task, and other time entry metadata.
+Time entries displayed on the calendar can be selected to open the Time Entry Editor Modal for modification. The modal opens scrolled to the entry you clicked, with that entry highlighted; this also applies to **Edit time entries** in the entry's right-click menu. The modal provides fields for adjusting start time, end time, associated task, and other time entry metadata.
 
 ### Filtering and View Configuration
 

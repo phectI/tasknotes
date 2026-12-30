@@ -1,3 +1,4 @@
+import { format } from "date-fns";
 import type { FieldMappingKey } from "../types";
 import { formatProjectEntryLinkExpression } from "../templates/defaultBasesFiles";
 import type { UserMappedField } from "../types/settings";
@@ -52,7 +53,15 @@ function collectFilterDefaults(
 	defaults: BasesCreateFileFrontmatter,
 	options: BasesFilterDefaultOptions
 ): void {
+	if (typeof filter === "string") {
+		applyFilterRuleDefault(filter, defaults, options);
+		return;
+	}
 	if (!isRecord(filter)) return;
+	if (Array.isArray(filter.and)) {
+		for (const child of filter.and) collectFilterDefaults(child, defaults, options);
+		return;
+	}
 
 	const filterGroup = filter as BasesFilterLike;
 	const children = Array.isArray(filterGroup.filters) ? filterGroup.filters : [];
@@ -73,6 +82,28 @@ function collectFilterDefaults(
 	}
 }
 
+export function inferBasesCreationFolder(config: unknown): string | undefined {
+	const folders: string[] = [];
+	const visit = (filter: unknown): void => {
+		if (typeof filter === "string") {
+			const match = filter.trim().match(/^file\.inFolder\("((?:\\.|[^"\\])*)"\)$/);
+			if (match) folders.push(decodeQuotedValue(match[1]).replace(/^\/+|\/+$/g, ""));
+			return;
+		}
+		if (!isRecord(filter)) return;
+		if (Array.isArray(filter.and)) { filter.and.forEach(visit); return; }
+		if (filter.conjunction !== undefined && filter.conjunction !== "and") return;
+		if (Array.isArray(filter.filters)) filter.filters.forEach(visit);
+		if (isRecord(filter.rule)) visit(filter.rule.text);
+	};
+	if (!isRecord(config)) return undefined;
+	if (isRecord(config.query)) visit(config.query.filters);
+	visit(config.filters);
+	const deepest = folders.sort((first, second) => second.length - first.length)[0];
+	if (deepest === undefined || deepest.split("/").some((part) => part === "." || part === "..")) return undefined;
+	return folders.every((folder) => !folder || deepest === folder || deepest.startsWith(`${folder}/`)) ? deepest : undefined;
+}
+
 function applyFilterRuleDefault(
 	ruleText: string,
 	defaults: BasesCreateFileFrontmatter,
@@ -85,6 +116,25 @@ function applyFilterRuleDefault(
 		const tag = decodeQuotedValue(tagMatch[1]);
 		if (tag !== options.taskTag) {
 			addFrontmatterDefault(defaults, "tags", tag, options.fieldMapper);
+		}
+		return;
+	}
+
+	const todayMatch = trimmedRule.match(
+		/^([^()]+?|date\([^()]+\))\s*==\s*(?:today\(\s*\)|date\(\s*today\(\s*\)\s*\))$/
+	);
+	if (todayMatch) {
+		const expression = todayMatch[1];
+		const property = normalizeFilterProperty(
+			expression.match(/^date\((.+)\)$/)?.[1] ?? expression,
+			options
+		);
+		if (
+			property === options.fieldMapper.toUserField("scheduled") ||
+			property === options.fieldMapper.toUserField("due")
+		) {
+			// Bases evaluates today() in Obsidian's local timezone.
+			addFrontmatterDefault(defaults, property, format(new Date(), "yyyy-MM-dd"), options.fieldMapper);
 		}
 		return;
 	}

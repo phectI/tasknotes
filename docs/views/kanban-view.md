@@ -24,12 +24,13 @@ Access these options through the Bases view settings panel. In YAML, put them di
 
 - **Swim Lane**: Optional property for horizontal grouping. Creates a two-dimensional layout where tasks are organized by both column (groupBy) and row (swimLane)
 - **Column Width**: Controls the width of columns in pixels. Range: 200-500px. Default: 280px
-- **Max Swimlane Height**: Caps each swimlane row before the task area scrolls. Range: 300-1200px. Default: 600px
+- **Max Swimlane Height**: Caps each swimlane row before the task area scrolls. Range: 300-1200px. Default: 600px. Not applied on mobile (phones and tablets), where swimlanes grow to fit their cards
 - **Hide Empty Columns**: When enabled, unpinned columns containing no tasks matching the view's filters are hidden
 - **Pinned Columns**: Optional comma-separated list of column values that should stay visible even when empty. This is useful with **Hide Empty Columns** when each board needs a small stable subset of shared statuses or categories. Pinning is not a whitelist: other columns with matching tasks remain visible
 - **WIP Limits**: Advanced JSON configuration for showing per-column work-in-progress limits in column headers
 - **Hide Empty Swimlanes**: When enabled, swimlanes with no visible top-level cards are hidden. When disabled, all configured priority values appear as swimlanes, even if they have no cards or only contain hidden subtasks
 - **Card Layout**: Chooses the task card density for this board. **Default** uses the standard TaskNotes card layout. **Compact** uses a tighter card layout for denser boards
+- **Show task description indicator**: Enabled by default. Disable to hide the icon indicating that a task has details, without changing its content or other indicators. In YAML, set `showDescriptionIndicator: false` on the view
 - **Show items in multiple columns**: When enabled (default), tasks with multiple values in list properties (contexts, tags, projects) appear in each individual column. For example, a task with `contexts: [work, call]` appears in both the "work" and "call" columns. When disabled, tasks appear in a single combined column (e.g., "work, call")
 - **Hide top-level subtasks**: When enabled, tasks whose Projects field links to another task in the current filtered board are hidden as standalone cards and remain available through the parent task's expanded subtasks
 - **Column Order**: Managed automatically when dragging column headers. Stores custom column ordering
@@ -86,13 +87,15 @@ Use the **Card Layout** setting when a board needs a different density from othe
 To show checklist progress on cards, include `file.tasks` in the view `order` array.
 For existing `.base` files, add this in YAML manually first; after it is in `order`, it appears in the Bases picker as `tasks`.
 
-Click a card to open the task file for editing. Right-click to access the context menu for task actions. Drag cards between columns or swimlane cells to update the task's properties.
+Click a card to open the task file for editing. Ctrl/Cmd-click or middle-click a card to open its note in a new tab. Right-click to access the context menu for task actions. Drag cards between columns or swimlane cells to update the task's properties.
 
 ## Column Operations
 
 ### Collapsing Columns
 
 In a standard (non-swimlane) board, use the chevron button in a column header to collapse that column to a narrow strip. The strip keeps the column's status icon (when **Show status icon in column header only** is on) and shows its title vertically, reading from top to bottom; long titles are cut off with an ellipsis. Click it again, or focus the button and press Enter or Space, to expand it. You can still reorder collapsed columns or drop tasks onto them.
+
+Right-click the chevron, or tap and hold it on a touch screen, for **Collapse all columns**, **Expand all columns**, and **Collapse other columns**, which keeps only that column open.
 
 Collapsed columns are saved per view and grouping property in the `collapsedColumns` configuration of the `.base` file, so they stay collapsed after Obsidian restarts. Swimlane columns are unchanged.
 
@@ -176,3 +179,9 @@ This configuration creates a Kanban board with:
 ## Filtering and Sorting
 
 Filtering and sorting are configured through the Bases view settings, not through a separate FilterBar component. Use the Bases filter editor to define conditions based on task properties. Use the Bases sort editor to specify the order of tasks within each column.
+
+## Keyboard Navigation
+
+With the board focused, Left/Right or H/L moves task focus between populated, expanded columns. Up/Down or J/K moves through tasks. Press **?** for the shortcut reference. **Shift+H** opens the scheduled-date picker. See [Keyboard shortcuts](../views.md#keyboard-shortcuts) for the full list. Column collapse buttons also support Enter and Space.
+
+Empty, unpinned columns start as compact drop-target rails unless hidden by **Hide empty columns**. Expand a rail with its chevron to create a task there. Explicit column collapse choices remain saved in the view; automatically compacting an empty column does not change its configuration. Columns adapt to the available width, with horizontal scrolling and a next-column peek on narrow boards.

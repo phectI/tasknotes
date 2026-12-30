@@ -4,6 +4,7 @@ import {
 	decorateCalendarIcsEventElement,
 	createCalendarListEventCard,
 	enrichCalendarListTaskInfo,
+	getCalendarListContinuationTimeText,
 } from "../../../src/bases/calendarEventMount";
 import type { CalendarEventApi } from "../../../src/bases/calendarEngine";
 import type { TaskInfo } from "../../../src/types";
@@ -32,6 +33,9 @@ function createPlugin(overrides: Record<string, unknown> = {}) {
 				timeFormat: "HH:mm",
 			},
 		},
+		fieldMapper: {
+			isPropertyForField: (property: string, field: string) => property === field || property === `note.${field}`,
+		},
 		...overrides,
 	} as any;
 }
@@ -48,6 +52,43 @@ function createEvent(extendedProps: Record<string, unknown>): CalendarEventApi {
 }
 
 describe("calendarEventMount", () => {
+	it("omits only the date represented by the agenda gutter and its redundant countdown", () => {
+		const task = createTask({ scheduled: "2026-05-19T10:30", due: "2026-05-20" });
+		for (const eventType of ["scheduled", "due", "timeEntry"]) {
+			const createCard = jest.fn(() => document.createElement("div"));
+			createCalendarListEventCard({
+				event: createEvent({ taskInfo: task, eventType }),
+				plugin: createPlugin(),
+				visibleProperties: ["note.scheduled", "due", "formula.dueIn", "tags"],
+				basesEntryByPath: new Map(),
+				buildTaskCardOptions: (options) => options as any,
+				factories: { createTaskCard: createCard as any },
+			});
+			expect(createCard.mock.calls[0][2]).toEqual(eventType === "scheduled"
+				? ["due", "tags"] : eventType === "due" ? ["note.scheduled", "tags"] : ["note.scheduled", "due", "tags"]);
+		}
+	});
+	it("keeps countdown-only configurations and custom date mappings intact", () => {
+		const createCard = jest.fn(() => document.createElement("div"));
+		createCalendarListEventCard({
+			event: createEvent({ taskInfo: createTask(), eventType: "due" }),
+			plugin: createPlugin({ fieldMapper: { isPropertyForField: (property: string, field: string) => property === `note.custom_${field}` } }),
+			visibleProperties: ["note.custom_due", "note.custom_scheduled", "formula.score"],
+			basesEntryByPath: new Map(),
+			buildTaskCardOptions: options => options as any,
+			factories: { createTaskCard: createCard as any },
+		});
+		expect(createCard.mock.calls[0][2]).toEqual(["note.custom_scheduled", "formula.score"]);
+		createCalendarListEventCard({
+			event: createEvent({ taskInfo: createTask(), eventType: "scheduled" }),
+			plugin: createPlugin(),
+			visibleProperties: ["formula.dueIn", "formula.score"],
+			basesEntryByPath: new Map(),
+			buildTaskCardOptions: options => options as any,
+			factories: { createTaskCard: createCard as any },
+		});
+		expect(createCard.mock.calls[1][2]).toEqual(["formula.dueIn", "formula.score"]);
+	});
 	it("enriches list-view task cards with Bases formula and file values", () => {
 		const getValue = jest.fn((propertyId: string) => {
 			if (propertyId === "file.ctime") return { data: "2026-05-18T00:00:00" };
@@ -106,6 +147,7 @@ describe("calendarEventMount", () => {
 		expect(element.classList.contains("fc-event--has-related-note")).toBe(true);
 		expect(element.dataset.relatedNoteCount).toBe("2");
 		expect(element.querySelector(".fc-event-provider-icon")).not.toBeNull();
+		expect(element.classList.contains("has-provider-icon")).toBe(true);
 		const indicator = title.querySelector<HTMLElement>(".ics-related-note-indicator");
 		expect(indicator?.dataset.relatedNoteCount).toBe("2");
 		expect(indicator?.getAttribute("aria-label")).toBe("Related notes & tasks: 2");
@@ -227,12 +269,13 @@ describe("calendarEventMount", () => {
 		);
 	});
 
-	it("renders provider events as calendar event cards with related-note counts", () => {
+	it("renders provider events with the row's time label and related-note count", () => {
 		const icsEvent = { id: "event-1", title: "Event", start: "2026-05-19" };
 		const createICSEventCard = jest.fn(() => document.createElement("div"));
 
 		createCalendarListEventCard({
 			event: createEvent({ eventType: "ics", icsEvent, relatedNoteCount: 2 }),
+			continuationTimeText: "Until 08:30",
 			plugin: createPlugin(),
 			visibleProperties: [],
 			basesEntryByPath: new Map(),
@@ -242,7 +285,22 @@ describe("calendarEventMount", () => {
 
 		expect(createICSEventCard).toHaveBeenCalledWith(icsEvent, expect.anything(), {
 			relatedNoteCount: 2,
+			timeText: "Until 08:30",
 		});
+	});
+
+	it.each([
+		["the first row", "2026-05-20T08:30", true, false, false, "24", undefined],
+		["a single-day row", "2026-05-19T21:30", true, true, false, "24", undefined],
+		["an intermediate row", "2026-05-21T08:30", false, false, false, "24", "All day"],
+		["the final morning row", "2026-05-20T08:30", false, true, false, "24", "Until 08:30"],
+		["the final row in 12-hour format", "2026-05-20T20:30", false, true, false, "12", "Until 8:30 PM"],
+		["the last full day before midnight", "2026-05-21T00:00", false, true, false, "24", "All day"],
+		["a later all-day row", "2026-05-21T00:00", false, true, true, "24", undefined],
+	])("formats the continuation label for %s", (_, end, isStart, isEnd, allDay, timeFormat, expected) => {
+		expect(getCalendarListContinuationTimeText(
+			{ end: new Date(end), allDay }, { isStart, isEnd }, createPlugin(), timeFormat
+		)).toBe(expected);
 	});
 
 	it("keeps the calendar's default row for unknown list events", () => {

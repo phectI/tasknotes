@@ -1,5 +1,5 @@
 import { formatProjectEntryLinkExpression } from "../../../src/templates/defaultBasesFiles";
-import { extractBasesFilterDefaults } from "../../../src/bases/basesFilterDefaults";
+import { extractBasesFilterDefaults, inferBasesCreationFolder } from "../../../src/bases/basesFilterDefaults";
 import type { TaskCreationFieldMapper } from "../../../src/bases/basesTaskCreation";
 import type { FieldMapping } from "../../../src/types";
 
@@ -38,6 +38,14 @@ function createFieldMapper(overrides: Partial<FieldMapping> = {}): TaskCreationF
 }
 
 describe("Bases filter defaults", () => {
+	it('infers nested folder and tag defaults only from deterministic conjunctions', () => {
+		const config = { query: { filters: { and: ['file.inFolder("Work")', 'file.hasTag("review")'] } }, filters: { rule: { text: 'file.inFolder("Work/Inbox")' } } };
+		expect(inferBasesCreationFolder(config)).toBe('Work/Inbox');
+		expect(extractBasesFilterDefaults({ config, fieldMapper: createFieldMapper(), taskTag: 'task' })).toEqual({ tags: ['review'] });
+		expect(inferBasesCreationFolder({ filters: { and: ['file.inFolder("Work")', 'file.inFolder("Personal")'] } })).toBeUndefined();
+		expect(inferBasesCreationFolder({ filters: { or: ['file.inFolder("Work")', 'file.inFolder("Personal")'] } })).toBeUndefined();
+		expect(inferBasesCreationFolder({ filters: { rule: { text: 'file.inFolder("../Work")' } } })).toBeUndefined();
+	});
 	it.each([
 		'list(note.projects).map("constant").contains(this.file.asLink())',
 		'list(note.projects).map(value).filter(false).contains(this.file.asLink())',
@@ -130,6 +138,31 @@ describe("Bases filter defaults", () => {
 		expect(defaults).toEqual({
 			due: "2026-05-20",
 		});
+	});
+
+	it("uses the current local day for equality on a mapped due field", () => {
+		jest.useFakeTimers().setSystemTime(new Date(2026, 4, 20, 23, 30));
+		try {
+			const options = {
+				config: {
+					filters: {
+						and: [
+							'note.deadline == today()',
+							'note.scheduled >= today()',
+							'note.title == today()',
+						],
+					},
+				},
+				fieldMapper: createFieldMapper({ due: "deadline" }),
+				taskTag: "task",
+			};
+			expect(extractBasesFilterDefaults(options)).toEqual({ deadline: "2026-05-20" });
+
+			jest.setSystemTime(new Date(2026, 4, 21, 0, 30));
+			expect(extractBasesFilterDefaults(options)).toEqual({ deadline: "2026-05-21" });
+		} finally {
+			jest.useRealTimers();
+		}
 	});
 
 	it("skips this.file.asLink defaults when no current file link is available", () => {

@@ -46,11 +46,13 @@ Materialized occurrence notes add two system fields to the occurrence note:
 - **Date-only**: `DTSTART:20250804;FREQ=DAILY`
 - **Date and time**: `DTSTART:20250804T090000Z;FREQ=DAILY`
 
+Standard multiline rules are also supported, with `DTSTART` and `RRULE` on separate lines. Updating a completion anchor changes the date without discarding the existing clock, timezone parameters, or `RRULE`, `RDATE` and `EXDATE` lines. Date-only anchors remain date-only.
+
 ## Recurring Task Due Date
 
 When a recurring task is completed, `scheduled` advances to the next occurrence. By default, `due` does not change.
 
-Enable `Maintain due date offset in recurring tasks` in **Settings → TaskNotes → Features → Recurring Tasks** to preserve due/scheduled spacing.
+Enable `Maintain due date offset in recurring tasks` in **Settings → TaskNotes → Time & reminders → Recurring tasks** to preserve due/scheduled spacing.
 
 Example:
 
@@ -102,7 +104,7 @@ Good uses include:
 - A maintenance task where each visit needs photos, links, or a checklist
 - A recurring meeting where every occurrence should have its own time entries and completion state
 
-To create one manually, right-click a recurring task card or calendar occurrence and choose **Open or create occurrence note**. The Task Action Palette also exposes **Open or create occurrence note** for recurring tasks. If a matching note already exists for the same parent and date, TaskNotes opens it instead of creating a duplicate.
+To create one manually, right-click a recurring task card or calendar occurrence and choose **Open or create occurrence note**. Dragging a pattern instance to another day in the calendar also creates its occurrence note. The Task Action Palette also exposes **Open or create occurrence note** for recurring tasks. If a matching note already exists for the same parent and date, TaskNotes opens it instead of creating a duplicate.
 
 An occurrence note is an ordinary TaskNotes task. It appears in views, can be edited like any other task, and shows an occurrence pill that links back to the recurring parent. On the calendar, a materialized occurrence replaces the matching virtual parent occurrence for the same parent/date pair, so you do not see both the generated instance and the note-backed instance at the same time.
 
@@ -117,13 +119,13 @@ timeEstimate: 45
 
 When TaskNotes creates an occurrence note, it copies the parent fields that describe how that instance should be planned: title, priority, scheduled time, due offset, contexts, projects, tags, reminders, dependencies, details, custom properties, and time estimate. Date-like fields are rebased onto the occurrence date, so a parent scheduled at `09:30` creates an occurrence scheduled at `09:30` on the selected date, and a due date one day after the parent scheduled date stays one day after the occurrence scheduled date.
 
-Occurrence notes can use a separate template from regular new tasks. Set `occurrence_template` on the recurring parent to point at a template note, or configure **Settings → Features → Body template → Occurrence note template file** as a global fallback. Parent-level `occurrence_template` wins over the global fallback. If neither occurrence-specific template is configured, occurrence note creation keeps the normal body template behavior.
+Occurrence notes can use a separate template from regular new tasks. Set `occurrence_template` on the recurring parent to point at a template note, or configure **Settings → TaskNotes → Task creation → Templates → Occurrence note template file** as a global fallback. Parent-level `occurrence_template` wins over the global fallback. If neither occurrence-specific template is configured, occurrence note creation keeps the normal body template behavior.
 
 The parent task remains the source of the recurrence rule and series history. Occurrence notes do not copy the parent's `recurrence`, `complete_instances`, `skipped_instances`, `completedDate`, calendar provider IDs, or `timeEntries`. New time entries belong to the occurrence note once you track time there.
 
 ### Occurrence Filenames
 
-By default, materialized occurrence notes use the existing filename behavior: the parent title followed by a numeric suffix. To opt in to custom filenames, set **Occurrence filename template** under **Settings → Task Properties → Title**. For example, `{{title}} — {{occurrenceDate}}` produces `Weekly review — 2026-08-01.md`.
+By default, materialized occurrence notes use the existing filename behavior: the parent title followed by a numeric suffix. To opt in to custom filenames, set **Occurrence filename template** under **Settings → TaskNotes → Task files → Filenames**. For example, `{{title}} — {{occurrenceDate}}` produces `Weekly review — 2026-08-01.md`.
 
 Occurrence filename templates support all regular filename variables plus these occurrence-specific variables:
 
@@ -143,9 +145,9 @@ Leaving the global template empty preserves the existing filename behavior. Task
 
 ### Occurrence Note Policies
 
-Each recurring parent has an **Occurrence notes** submenu under its recurrence menu:
+Right-click a recurring parent and open **Occurrence notes** to choose its policy:
 
-- **Create manually**: occurrence notes are only created by explicit action.
+- **Create manually**: occurrence notes are only created by explicit action, such as the menu command or dragging a pattern instance to another day.
 - **Create next after completion**: after you complete a materialized occurrence note, TaskNotes creates the next occurrence note.
 - **Rolling window**: defined by the TaskNotes spec, but not automated in the plugin yet.
 
@@ -211,12 +213,12 @@ TaskNotes captures this identity when rescheduling through its controls or task 
 
 ## Calendar Drag and Drop
 
-Calendar interactions follow the same model distinction: drag the concrete next item to reschedule execution, or drag a pattern instance to redefine the recurrence anchor.
+Calendar interactions follow the same model distinction: drag the concrete next item to reschedule execution, or drag a pattern instance to change the series' time or move that one instance.
 
 Recurring tasks can show:
 
 - **Next occurrence** (solid border): dragging updates only `scheduled`
-- **Pattern instances** (dashed border): dragging updates `DTSTART` and future pattern instances
+- **Pattern instances** (dashed border): dragging to another time on the same day updates the time in `DTSTART`, which moves every later pattern instance. Dragging to another day, or between the all-day row and a time slot, creates an occurrence note for that instance at the drop position and leaves the rule unchanged. See [Calendar Views](../views/calendar-views.md#drag-and-drop-behavior).
 - **Materialized occurrence notes**: dragging updates the occurrence note's own `scheduled` or `due` date like a normal task, without changing the parent's recurrence rule
 
 In list mode and the Agenda, the card for a pattern instance shows that instance's scheduled date as read-only text and leaves out the task's due date. To give one instance its own dates, create an occurrence note for it.
@@ -235,9 +237,15 @@ Dropping a recurring task on a status marked **Completed** in a Kanban or Task L
 
 When you complete an occurrence from the context menu, you can choose which date it is recorded against — today, the occurrence's scheduled date, its due date, or a date you pick (see [Completing Tasks](task-management.md#completing-tasks)). Completion-anchored recurrences resolve *on schedule* to the newly scheduled date, an explicit re-anchor.
 
-With **Reset status after each occurrence** turned on under [Settings → Features → Recurring Tasks](../settings/features.md#recurring-tasks), completing or skipping an occurrence moves the series to the **Next status** of the first status marked **Completed** under [Settings → Task Properties](../settings/task-properties.md), so a status reached during one occurrence does not carry into the next. The setting is on in new setups, where TaskNotes' built-in Done status moves on to Open, and off in setups saved before it existed. **Undo** restores the previous status. With the setting off, or without a Next status on that completed status, the series keeps its status, and a task already in a completed status keeps it.
+Completions and skips are recorded against an occurrence of the rule. For a scheduled-anchored series, a date that is not an occurrence is recorded against the series' open occurrence. When the series has none, such as after a `COUNT` or `UNTIL` series has ended, the context menu offers **Completed today** and the other actions disabled, and the edit modal's completion calendar only lets you click the series' own dates. Dates already recorded can still be cleared. Completion-anchored series can record any date.
+
+With **Reset status after each occurrence** turned on under [Settings → Time & reminders → Recurring tasks](../settings/features.md#recurring-tasks), completing or skipping an occurrence moves the series to the **Next status** of the first status marked **Completed** under [Settings → Task Properties](../settings/task-properties.md), so a status reached during one occurrence does not carry into the next. The setting is on in new setups, where TaskNotes' built-in Done status moves on to Open, and off in setups saved before it existed. **Undo** restores the previous status. With the setting off, or without a Next status on that completed status, the series keeps its status, and a task already in a completed status keeps it.
 
 With the reset on and a Next status set, clicking a recurring task's status indicator follows the status cycle, as it does for other tasks: it moves the series to the next status, and when that status is marked **Completed** it completes the occurrence shown on the card instead. Otherwise, the click completes the occurrence directly and keeps the series' status. On a completed occurrence, the click reopens it.
+
+### When a series ends
+
+A series with a `COUNT` or `UNTIL` limit ends once every occurrence its rule generates is completed or skipped. Completing or skipping that last occurrence sets the task to the first status marked **Completed**, so it is treated like any other completed task: it drops out of views that hide completed tasks, and if that status has **Auto-archive** turned on, the task is archived after the status's delay (see [Auto-Archiving](task-management.md#auto-archiving)). Reopening one of its occurrences sets the task back to the **Next status** of that completed status, or the default status. Dates recorded outside the rule do not count towards the end of a series. Series without a limit never end, and are never auto-archived.
 
 Completed instances are stored in:
 
@@ -255,9 +263,15 @@ When completion changes, `scheduled` updates to the next uncompleted instance. I
 
 This means completion history and next-action planning stay synchronized automatically, without manually advancing recurring tasks.
 
-### Rescheduling clears later instances
+### Rescheduling and recorded instances
 
-When you change a recurring task's scheduled date (from the context menu or the scheduled-date field), TaskNotes restarts the timeline from the new date: it clears every completed and skipped instance dated **on or after** that date, while keeping older instances as history. This reactivates occurrences you had completed or skipped off-schedule so they can be acted on again. Because clearing is destructive, TaskNotes asks you to confirm first — listing the dates that will be cleared — and cancelling leaves both the schedule and the recorded instances untouched.
+When you change the scheduled date from the context menu or the scheduled-date field of a **scheduled-anchored** recurring task, moving the next occurrence keeps its original rule date in `recurrence_original_date` and leaves other occurrences' completed and skipped history untouched — even when you move it earlier than a skipped date or onto a previously completed day. When a moved occurrence has no `recurrence_original_date` (such as a Google Calendar-synced task or an older off-pattern note without a marker), moving it onto a day that is already completed or skipped clears only that landing day so the rescheduled occurrence is active there.
+
+For **completion-anchored** recurring tasks, changing the scheduled date re-anchors the timeline and clears every completed and skipped instance dated **on or after** the new date, while keeping older instances as history.
+
+Whenever a reschedule would clear recorded instances from the context menu or the scheduled-date field, TaskNotes asks you to confirm first — listing the dates that will be cleared — and cancelling leaves both the schedule and the recorded instances untouched.
+
+Calendar drag rescheduling uses a separate path and retains its existing recorded-instance clearing behavior.
 
 ## Flexible Scheduling
 

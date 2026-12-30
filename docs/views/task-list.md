@@ -22,7 +22,7 @@ If commands open empty or unexpected views, first confirm Bases is enabled and t
 
 ### View File Location
 
-When you use the "Open Tasks View" command or ribbon icon, TaskNotes opens the `.base` file configured under `Settings -> TaskNotes -> General -> Views & base files` (initially `TaskNotes/Views/tasks-default.base`). TaskNotes creates missing default `.base` files automatically on startup when **Auto-create default files** is enabled, and you can point the command to any other `.base` file if you maintain multiple task-list layouts.
+When you use the "Open Tasks View" command or ribbon icon, TaskNotes opens the `.base` file configured under `Settings -> TaskNotes -> Appearance & interaction -> Views & base files` (initially `TaskNotes/Views/tasks-default.base`). TaskNotes creates missing default `.base` files automatically on startup when **Auto-create default files** is enabled, and you can point the command to any other `.base` file if you maintain multiple task-list layouts.
 
 ## Configuration
 
@@ -77,6 +77,18 @@ filters:
 ```
 Start with one or two simple filters, verify results, then layer complexity. Incremental edits are much easier to debug than large one-shot query rewrites.
 
+### Property layout
+
+Open the Bases view menu and select the settings icon next to the active Task List view to find **Property layout**. You can also set `propertyLayout` in the view's YAML.
+
+- **Auto** (`auto`, default) puts properties beside the title in panes at least 640px wide when using a mouse or trackpad on desktop. Properties appear below the title in narrower panes, on touch devices, and in embedded Task Lists when **Show all properties on task cards** is enabled.
+- **Always new line** (`new-line`) puts properties below the title at any pane width.
+- **Always same line** (`same-line`) puts properties beside the title at any pane width.
+
+### Task description indicator
+
+Disable **Show task description indicator** in the view settings to hide the small icon indicating that a task has details. The option is enabled by default and affects only this view, not task content or other indicators. In YAML, set `showDescriptionIndicator: false` on the view.
+
 ### Property Mapping
 
 TaskNotes properties are accessed in Bases YAML using these paths:
@@ -98,7 +110,7 @@ TaskNotes properties are accessed in Bases YAML using these paths:
 | Created | `file.ctime` | File creation date |
 | Modified | `file.mtime` | File modification date |
 
-The exact property names depend on your TaskNotes field mapping settings (`Settings -> TaskNotes -> Task Properties`). The table above shows default mappings.
+The exact property names depend on your TaskNotes field mapping settings (`Settings -> TaskNotes -> Properties`). The table above shows default mappings.
 
 ## Filtering and Sorting
 
@@ -159,7 +171,7 @@ Drag a task into another group or subgroup to update its grouping properties. Th
 - A highlighted destination previews the properties that will change. An insertion line means manual reordering instead.
 - Collapsed headers remain drop targets. While dragging, **Other destinations** offers configured empty status/priority groups and an empty value.
 - Moving a recurring task to a status marked **Completed** completes the occurrence shown on its row, as its checkbox does, instead of setting the task to that status. Other property changes in the move are not applied. If that occurrence has since been completed, skipped or rescheduled, the move changes nothing and a notice says so. See [Recurring Tasks](../features/recurring-tasks.md#completion-tracking).
-- Use the **Move task** handle to open a destination menu without dragging. When the view is sorted by manual order, the menu also offers **Move up** and **Move down** within the current group. On touch screens, tap the handle for the menu, or drag from it so ordinary row gestures remain available for scrolling. A touch move only applies after the handle has actually moved; lifting your finger in place does nothing.
+- Use the **Move task** handle to move a task without dragging. It opens a searchable list with **Add as subtask of…**, then every group the task can move to, with subgroups listed as *Group / Subgroup*. Type to filter it, for example by a group's name. When the view is sorted by manual order, the list also offers **Move up** and **Move down** within the current group. On touch screens, tap the handle for the menu, or drag from it so ordinary row gestures remain available for scrolling. A touch move only applies after the handle has actually moved; lifting your finger in place does nothing.
 - Press Escape, or release the task back on its own row, to cancel. Holding a dragged task near the view's top or bottom edge scrolls the list.
 - Grouping by a list property such as contexts, projects, or tags groups by the whole list. Moving a task to another such group replaces its list with that group's values, and the preview shows the values before and after, for example `contexts: work, call → home, focus`. If a group's values cannot be determined from its notes' properties (for example, a tag group that only comes from inline tags), the move is blocked rather than guessed.
 
@@ -291,18 +303,17 @@ The v3 FilterBar UI component no longer exists - all configuration is done throu
 
 The Task List View provides interaction with tasks through clicking and context menus:
 
-- **Click on a task**: Opens the task for editing or navigates to the task note (behavior configured in `Settings -> TaskNotes -> General` in click-action controls)
+- **Click on a task**: Opens the task for editing or navigates to the task note (behavior configured in `Settings -> TaskNotes -> Appearance & interaction -> Task interaction`)
+- **Ctrl/Cmd-click or middle-click on a task**: Opens the task note in a new tab, as with a link in Obsidian. Ctrl/Cmd+Alt-click opens it to the side, and Ctrl/Cmd+Alt+Shift-click in a new window. The context menu also has **Open note in new tab**.
 - **Right-click on a task**: Opens a context menu with actions:
   - Mark as complete
-  - Change priority
-  - Change status
-  - Edit dates
-  - Delete task
+  - Change status, priority, tags, dates, recurrence and reminders. Each opens the same searchable picker as the task's own controls.
+  - Delete task. The task note moves to the trash straight away, and the notice that follows offers **Undo**.
   - And more
 
 Context menu availability depends on your TaskNotes settings and task properties.
 
-For batch date changes in Task List or Kanban, Ctrl/Cmd-click individual task cards to toggle selection, or Shift-click to select a range, then right-click a selected card. Modifier-clicks on task-card bodies select tasks rather than opening their source notes; links and other card controls keep their own actions. **Scheduled date** and **Due date** include **Pick date & time…**, alongside the quick-date options. Choosing a date and optional time assigns that same value to each selected task. A date-only choice removes the time from that property; cancelling the picker changes nothing.
+For batch date changes in Task List or Kanban, Shift-click a task card to start a selection (Shift-click another card to select the range between them), then click or Ctrl/Cmd-click cards to add or remove them, and right-click a selected card. While no selection is active, Ctrl/Cmd-click opens the task note in a new tab instead; links and other card controls keep their own actions. **Status**, **Priority**, **Tags**, **Due date** and **Scheduled date** open the same pickers as a single task's. A date assigns that same value to each selected task, and the +/- day and week options move each task's own date. A date-only choice removes the time from that property; dismissing the picker changes nothing. Each change, and **Delete**, can be undone from the notice that follows.
 
 ## Virtual Scrolling
 
