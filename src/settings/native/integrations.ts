@@ -186,8 +186,8 @@ export function calendarDefinitions(ctx: SettingsContext): SettingDefinitionItem
 					)
 				),
 				ctx.toggle("googleCalendarExport.onlyScheduledTime", {
-					name: t(msg({ message: "Only sync tasks with a scheduled time", context: "settings.integrations.googleCalendarExport.onlyScheduledTime.name" })),
-					desc: t(msg({ message: "Export only tasks with a scheduled date and time as timed events. Overrides the sync trigger and all-day event options. Removing the time removes the linked event, even if deletion on task delete is off. Use the bulk sync button to apply this to existing events.", context: "settings.integrations.googleCalendarExport.onlyScheduledTime.description" })),
+					name: "Only sync tasks with a scheduled time",
+					desc: "Export only tasks with a scheduled date and time as timed events. Overrides the sync trigger and all-day event options. Removing the time removes the linked event, even if deletion on task delete is off. Use the bulk sync button to apply this to existing events.",
 					getValue: () => !!google.onlyScheduledTime,
 					setValue: (value: boolean) => {
 						google.onlyScheduledTime = value;

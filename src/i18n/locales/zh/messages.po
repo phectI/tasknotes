@@ -5267,11 +5267,6 @@ msgid "Export now"
 msgstr "立即导出"
 
 #: src/settings/native/integrations.ts
-msgctxt "settings.integrations.googleCalendarExport.onlyScheduledTime.description"
-msgid "Export only tasks with a scheduled date and time as timed events. Overrides the sync trigger and all-day event options. Removing the time removes the linked event, even if deletion on task delete is off. Use the bulk sync button to apply this to existing events."
-msgstr "仅将同时设置了计划日期和时间的任务导出为定时事件。此设置优先于同步触发条件和全天事件选项。移除时间后，即使未启用删除任务时删除事件，关联事件也会被删除。使用批量同步按钮可将此设置应用于现有事件。"
-
-#: src/settings/native/integrations.ts
 msgctxt "settings.integrations.autoExport.status.title"
 msgid "Export status:"
 msgstr "导出状态："
@@ -8418,11 +8413,6 @@ msgstr "每月第{week}个{day}"
 msgctxt "settings.tasknotesApp.oneSync.description"
 msgid "Once mdbase Connect syncs this vault, stop syncing it with Obsidian Sync, iCloud, Dropbox or another service. Two services syncing the same folder can create conflicting copies."
 msgstr "mdbase Connect 开始同步此仓库后，请停止使用 Obsidian Sync、iCloud、Dropbox 或其他服务同步它。两个服务同步同一个文件夹可能会产生冲突副本。"
-
-#: src/settings/native/integrations.ts
-msgctxt "settings.integrations.googleCalendarExport.onlyScheduledTime.name"
-msgid "Only sync tasks with a scheduled time"
-msgstr "仅同步有计划时间的任务"
 
 #: src/bases/BasesViewBase.ts
 msgctxt "bases creation feedback"

@@ -2609,8 +2609,6 @@ export class TaskCalendarSyncService {
 			end,
 		};
 
-		if (settings.onlyScheduledTime) event.transparency = "opaque";
-
 		if (settings.includeDescription) {
 			event.description = this.buildEventDescription(task);
 		}
@@ -2817,8 +2815,6 @@ export class TaskCalendarSyncService {
 			start,
 			end,
 		};
-
-		if (settings.onlyScheduledTime) event.transparency = "opaque";
 
 		if (settings.includeDescription) {
 			event.description = this.buildEventDescription(task);

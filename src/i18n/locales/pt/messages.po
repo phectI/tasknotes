@@ -5269,11 +5269,6 @@ msgid "Export now"
 msgstr "Exportar agora"
 
 #: src/settings/native/integrations.ts
-msgctxt "settings.integrations.googleCalendarExport.onlyScheduledTime.description"
-msgid "Export only tasks with a scheduled date and time as timed events. Overrides the sync trigger and all-day event options. Removing the time removes the linked event, even if deletion on task delete is off. Use the bulk sync button to apply this to existing events."
-msgstr "Exporte como eventos com horário apenas as tarefas com data e hora agendadas. Esta opção prevalece sobre o gatilho de sincronização e as opções de eventos de dia inteiro. Ao remover o horário, o evento vinculado também é removido, mesmo que a exclusão ao apagar uma tarefa esteja desativada. Use o botão de sincronização em massa para aplicar esta opção aos eventos existentes."
-
-#: src/settings/native/integrations.ts
 msgctxt "settings.integrations.autoExport.status.title"
 msgid "Export status:"
 msgstr "Status da Exportação:"
@@ -8422,11 +8417,6 @@ msgstr "Na {week} {day} de cada mês"
 msgctxt "settings.tasknotesApp.oneSync.description"
 msgid "Once mdbase Connect syncs this vault, stop syncing it with Obsidian Sync, iCloud, Dropbox or another service. Two services syncing the same folder can create conflicting copies."
 msgstr "Depois que o mdbase Connect sincronizar este cofre, pare de sincronizá-lo com Obsidian Sync, iCloud, Dropbox ou outro serviço. Dois serviços sincronizando a mesma pasta podem criar cópias em conflito."
-
-#: src/settings/native/integrations.ts
-msgctxt "settings.integrations.googleCalendarExport.onlyScheduledTime.name"
-msgid "Only sync tasks with a scheduled time"
-msgstr "Sincronizar apenas tarefas com horário agendado"
 
 #: src/bases/BasesViewBase.ts
 msgctxt "bases creation feedback"

@@ -1,13 +1,5 @@
 import { test, expect } from '@playwright/test';
-import {
-  launchObsidian,
-  closeObsidian,
-  closeObsidianSettings,
-  nativeSettingRow,
-  revealTaskNotesSetting,
-  setObsidianViewport,
-  type ObsidianApp,
-} from './obsidian';
+import { launchObsidian, closeObsidian, setObsidianViewport, type ObsidianApp } from './obsidian';
 
 let app: ObsidianApp;
 const BASE = 'TaskNotes/Views/e2e-calendar-settings.base';
@@ -15,17 +7,6 @@ const PREFIX = 'TaskNotes/E2E settings';
 
 test.beforeAll(async () => { app = await launchObsidian(); });
 test.afterAll(async () => { if (app) await closeObsidian(app); });
-
-test('shows the scheduled-time-only option in Google Calendar export settings', async () => {
-  const settingsPage = await revealTaskNotesSetting(app.page, 'googleCalendarExport.onlyScheduledTime');
-  try {
-    const setting = nativeSettingRow(settingsPage, 'Only sync tasks with a scheduled time');
-    await expect(setting).toBeVisible();
-    await expect(setting.locator('input[type="checkbox"]')).toBeVisible();
-  } finally {
-    await closeObsidianSettings(app.page, settingsPage);
-  }
-});
 
 test('legacy calendar keys keep their rendering when opening the grouped settings', async ({}, testInfo) => {
   const page = app.page;

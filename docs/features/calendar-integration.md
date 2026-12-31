@@ -40,16 +40,6 @@ Under **Settings → TaskNotes → Calendars & integrations → Export tasks to 
 
 The option is off by default. Changes apply when tasks are exported or updated. Run **Sync all tasks** to update existing eligible task events. Disabling the option makes exported task events Busy again on their next full sync. This setting does not affect unrelated calendar events.
 
-Tasks can override the default availability with the `availability` frontmatter property:
-
-```yaml
-availability: free
-```
-
-Use `free` to keep an event from blocking availability or `busy` to make it block availability, including for all-day events. If the property is omitted, the **Show all-day task events as free** setting controls all-day events, and timed events remain Busy.
-
-Enable **Only sync tasks with a scheduled time** to export only tasks with both a scheduled date and time, as timed events. This overrides **Sync trigger** and **Create as all-day events**. Removing the scheduled time removes the linked event even if task-deletion sync is disabled. Run **Sync all tasks** to apply this option to existing events.
-
 ### Token Management
 
 TaskNotes stores OAuth client credentials, access tokens, and refresh tokens in Obsidian Secret Storage, which is encrypted at rest when supported by the operating system and kept separate from TaskNotes' `data.json`. Tokens are refreshed automatically before expiration. You can revoke account access or forget the saved OAuth app credentials through the integrations settings.

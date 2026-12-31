@@ -5267,11 +5267,6 @@ msgid "Export now"
 msgstr "지금 내보내기"
 
 #: src/settings/native/integrations.ts
-msgctxt "settings.integrations.googleCalendarExport.onlyScheduledTime.description"
-msgid "Export only tasks with a scheduled date and time as timed events. Overrides the sync trigger and all-day event options. Removing the time removes the linked event, even if deletion on task delete is off. Use the bulk sync button to apply this to existing events."
-msgstr "예정된 날짜와 시간이 모두 있는 작업만 시간 지정 이벤트로 내보냅니다. 이 설정은 동기화 트리거와 종일 이벤트 옵션보다 우선합니다. 시간을 제거하면 작업 삭제 시 이벤트 삭제가 꺼져 있어도 연결된 이벤트가 삭제됩니다. 일괄 동기화 버튼을 사용하면 기존 이벤트에도 이 설정을 적용할 수 있습니다."
-
-#: src/settings/native/integrations.ts
 msgctxt "settings.integrations.autoExport.status.title"
 msgid "Export status:"
 msgstr "내보내기 상태:"
@@ -8420,11 +8415,6 @@ msgstr "매월 {week} {day}에"
 msgctxt "settings.tasknotesApp.oneSync.description"
 msgid "Once mdbase Connect syncs this vault, stop syncing it with Obsidian Sync, iCloud, Dropbox or another service. Two services syncing the same folder can create conflicting copies."
 msgstr "mdbase Connect가 이 보관함을 동기화하면 Obsidian Sync, iCloud, Dropbox 등 다른 서비스로는 동기화하지 마세요. 두 서비스가 같은 폴더를 동기화하면 충돌한 사본이 생길 수 있습니다."
-
-#: src/settings/native/integrations.ts
-msgctxt "settings.integrations.googleCalendarExport.onlyScheduledTime.name"
-msgid "Only sync tasks with a scheduled time"
-msgstr "예정 시간이 있는 작업만 동기화"
 
 #: src/bases/BasesViewBase.ts
 msgctxt "bases creation feedback"
