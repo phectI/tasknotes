@@ -56,7 +56,7 @@ availability: free   # or: busy
 
 **How to use:** After pushing to `custom`, open the **Test Suite** run in GitHub Actions and download the `plugin-build` artifact. Copy `main.js`, `manifest.json` and `styles.css` into `<vault>/.obsidian/plugins/tasknotes/`, replacing the old files, then reload Obsidian.
 
-**How it works:** `custom` is added to the push branches in `.github/workflows/test.yml`. The workflow's `build-test` job builds the plugin and uploads the artifact. It runs only after the tests pass, so a failing test means no new artifact for that push.
+**How it works:** `custom` is added to the push branches in `.github/workflows/test.yml`. The workflow's `build-test` job builds the plugin and uploads the artifact. It doesn't wait for the test job (`needs: test` is removed), so the download is ready in about 2 minutes instead of about 10. The tests still run alongside it, so check the run's result before trusting a build.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/callumalpass/tasknotes/main/media/readme/hero-dark.png">
