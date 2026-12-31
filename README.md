@@ -50,6 +50,14 @@ availability: free   # or: busy
 
 **How it works:** `truncateUtf8Bytes()` in `src/utils/filenameGenerator.ts` is used by `generateUniqueFilename()`, and `getTaskFilenameNotice()` recognises a byte-trimmed name as shortened. Tests: `tests/unit/utils/filenameGenerator.uuid.test.ts` and `tests/unit/issues/issue-643-erroneous-filename-shortened-message.test.ts`.
 
+### 4. Installable build on every push to `custom`
+
+**Why:** My tweaks aren't in the community plugin release, so I install this fork by hand. Each push to `custom` builds the plugin on GitHub, so I can download a ready-to-install copy instead of building it locally.
+
+**How to use:** After pushing to `custom`, open the **Test Suite** run in GitHub Actions and download the `plugin-build` artifact. Copy `main.js`, `manifest.json` and `styles.css` into `<vault>/.obsidian/plugins/tasknotes/`, replacing the old files, then reload Obsidian.
+
+**How it works:** `custom` is added to the push branches in `.github/workflows/test.yml`. The workflow's `build-test` job builds the plugin and uploads the artifact.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/callumalpass/tasknotes/main/media/readme/hero-dark.png">
   <img alt="TaskNotes Task List view beside the week calendar in Obsidian" src="https://raw.githubusercontent.com/callumalpass/tasknotes/main/media/readme/hero-light.png">
