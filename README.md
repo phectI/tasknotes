@@ -2,6 +2,54 @@
 
 A task management plugin for Obsidian. Each task is a separate Markdown note, and the task list, Kanban, calendar and agenda views are [Obsidian Bases](https://help.obsidian.md/bases) views.
 
+## Custom tweaks in this fork
+
+This is a personal fork of [callumalpass/tasknotes](https://github.com/callumalpass/tasknotes). The `custom` branch is upstream plus the changes below, kept as small as possible so upstream releases can be merged in. Everything else behaves exactly like upstream.
+
+### 1. Google Calendar export: only sync tasks with a scheduled time
+
+**Why:** Upstream exports every task that has a scheduled or due date, often as all-day events. I only want real time commitments in Google Calendar, so a task appears there only once I've given it a start time and a duration.
+
+**How to use:** Settings → TaskNotes → Calendars & integrations → Export tasks to Google Calendar → **Only sync tasks with a scheduled time**. It's off by default, so export behaves like upstream until it's turned on. Run **Sync all tasks** once after turning it on to clean up existing events.
+
+**Behavior:**
+- A task is exported only if it has a scheduled date *with a time* and a time estimate above zero, and isn't archived.
+- The event is a timed event that starts at the scheduled time and lasts for the time estimate. This overrides the **Sync trigger** and **Create as all-day events** settings, and reminders are based on the scheduled time.
+- Events are Busy unless the task's `availability` says otherwise (see tweak 2).
+- When a task stops qualifying (its time or its estimate is removed), its linked event is deleted, even when **Delete event on task delete** is off. That setting still applies as usual when a task file is deleted.
+- Recurring tasks stay timed: the series keeps its start date and takes its time of day from the scheduled time. Removing the time removes the series and any detached exception.
+- Tasks edited while Obsidian was closed are caught up on startup, and **Sync all tasks** also removes events for linked tasks that no longer qualify.
+
+**How it works:** `TaskCalendarSyncService.isTaskCalendarEligible()` checks the new `googleCalendarExport.onlyScheduledTime` setting first. `shouldCreateAsAllDay()` makes the all-day setting ignored while it's on. Clean-up goes through `removeIneligibleTaskEvent()`, which waits for any event still being created and then deletes with a `force` flag that skips the task-deletion preference. Failed deletions use upstream's retry queue. Tests: `tests/services/TaskCalendarSyncService.scheduled-time.test.ts`.
+
+### 2. Per-task Google Calendar availability (`availability: free | busy`)
+
+**Why:** Upstream only has one global switch (**Show all-day task events as free**). Some tasks should block my calendar and others shouldn't, whatever their type.
+
+**How to use:** Add this to a task's frontmatter:
+
+```yaml
+availability: free   # or: busy
+```
+
+**Behavior:**
+- `free` exports the event as Free (transparent), and `busy` exports it as Busy (opaque), for both timed and all-day events.
+- Without the property, upstream's default applies: all-day events follow **Show all-day task events as free**, and timed events are Busy. Other values are ignored.
+- Changing the property re-syncs the event, and TaskNotes keeps the property when it rewrites the task's frontmatter.
+
+**How it works:** `FieldMapper` reads and writes the fixed `availability` key into `TaskInfo.availability`. `getTaskEventTransparency()` checks it before the global default, and it's part of the sync fingerprint so changes are detected. The property name isn't configurable through field mapping.
+
+### 3. Long task titles: filenames trimmed to a safe byte length
+
+**Why:** With title-based filenames, a very long title (especially in Chinese or other scripts that use 3 bytes per character) can go past the filesystem's 255-byte filename limit, and creating the task fails. Upstream doesn't trim filenames.
+
+**Behavior:**
+- Title-based filenames are cut to at most 241 bytes in UTF-8 (`MAX_TASK_FILENAME_LENGTH`), always between whole characters, so a multi-byte character is never split.
+- When a name is taken, the `-2`, `-3` … suffix fits inside the same limit.
+- The full title is still saved in the task's title property, and TaskNotes shows its usual "filename was shortened" notice.
+
+**How it works:** `truncateUtf8Bytes()` in `src/utils/filenameGenerator.ts` is used by `generateUniqueFilename()`, and `getTaskFilenameNotice()` recognises a byte-trimmed name as shortened. Tests: `tests/unit/utils/filenameGenerator.uuid.test.ts` and `tests/unit/issues/issue-643-erroneous-filename-shortened-message.test.ts`.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/callumalpass/tasknotes/main/media/readme/hero-dark.png">
   <img alt="TaskNotes Task List view beside the week calendar in Obsidian" src="https://raw.githubusercontent.com/callumalpass/tasknotes/main/media/readme/hero-light.png">
