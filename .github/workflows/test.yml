@@ -25,8 +25,14 @@ jobs:
       run: npm ci --prefer-offline --no-audit
       timeout-minutes: 5
 
+    # Obsidian's plugin review installs dependencies itself and delists releases it
+    # cannot install. npm 11 resolves nested overrides differently from Node 22's npm 10.
+    - name: Check the lockfile also installs with npm 11
+      run: npx --yes npm@11 ci --dry-run --ignore-scripts --no-audit --no-fund
+      timeout-minutes: 3
+
     - name: Test bundle guard, dependency deduplication and maintained security patches
-      run: node --test scripts/check-bundle-size.test.mjs scripts/bundle-dependencies.test.mjs scripts/braces-security.test.mjs scripts/dependency-security.test.mjs scripts/calendar-css.test.mjs scripts/markdown-build.test.mjs scripts/verify-release-source.test.mjs
+      run: node --test scripts/check-bundle-size.test.mjs scripts/bundle-dependencies.test.mjs scripts/braces-security.test.mjs scripts/dependency-security.test.mjs scripts/calendar-css.test.mjs scripts/markdown-build.test.mjs scripts/verify-release-source.test.mjs tests/scripts/release-notes-generation.test.mjs
 
     - name: Build production plugin
       run: npm run build
@@ -34,6 +40,9 @@ jobs:
 
     - name: Check Obsidian Sync bundle size budget and generated CSS
       run: npm run check:bundle-size && npm run lint:css:dist
+
+    - name: Report Obsidian directory capabilities in the production bundle
+      run: npm run lint:directory:bundle
 
   test:
     runs-on: ubuntu-latest
